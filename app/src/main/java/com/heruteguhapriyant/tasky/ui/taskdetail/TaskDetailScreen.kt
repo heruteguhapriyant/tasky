@@ -58,6 +58,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.heruteguhapriyant.tasky.domain.model.TaskStatus
 import com.heruteguhapriyant.tasky.ui.components.CategoryPill
+import com.heruteguhapriyant.tasky.ui.components.PriorityPill
 import com.heruteguhapriyant.tasky.ui.theme.AccentDeleteRed
 import com.heruteguhapriyant.tasky.ui.theme.AccentSkyBlue
 import com.heruteguhapriyant.tasky.ui.theme.FilterActiveGreen
@@ -193,7 +194,7 @@ fun TaskDetailScreen(
                     }
                 )
 
-                // Badges Row: Category + Status (Priority UI deferred to V2 per PRD 4.4)
+                // Badges Row: Category + Priority + Status
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -202,6 +203,7 @@ fun TaskDetailScreen(
                         name = category?.name ?: "Other",
                         icon = category?.icon ?: ""
                     )
+                    PriorityPill(priority = task.priority)
 
                     val (statusLabel, statusBg, statusColor) = when {
                         isCompleted -> Triple("Completed", PriorityLowBg, StatusCompleted)

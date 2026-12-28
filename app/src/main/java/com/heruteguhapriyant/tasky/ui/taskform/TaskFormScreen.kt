@@ -59,9 +59,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.heruteguhapriyant.tasky.domain.model.Priority
 import com.heruteguhapriyant.tasky.domain.model.TaskStatus
 import com.heruteguhapriyant.tasky.ui.theme.AccentSkyBlue
 import com.heruteguhapriyant.tasky.ui.theme.OnAccentSkyBlue
+import com.heruteguhapriyant.tasky.ui.theme.PriorityHighBg
+import com.heruteguhapriyant.tasky.ui.theme.PriorityHighText
+import com.heruteguhapriyant.tasky.ui.theme.PriorityLowBg
+import com.heruteguhapriyant.tasky.ui.theme.PriorityLowText
+import com.heruteguhapriyant.tasky.ui.theme.PriorityMediumBg
+import com.heruteguhapriyant.tasky.ui.theme.PriorityMediumText
 import com.heruteguhapriyant.tasky.util.DateTimeUtils
 import kotlinx.coroutines.flow.collectLatest
 import java.util.Calendar
@@ -275,6 +282,54 @@ fun TaskFormScreen(
                                     showCategoryDropdown = false
                                 }
                             )
+                        }
+                    }
+                }
+            }
+
+            // Priority Picker (V2-M1)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Priority",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Priority.entries.forEach { priority ->
+                        val isSelected = uiState.priority == priority
+                        val (bgColor, textColor, label) = when (priority) {
+                            Priority.LOW -> Triple(PriorityLowBg, PriorityLowText, "Low")
+                            Priority.MEDIUM -> Triple(PriorityMediumBg, PriorityMediumText, "Medium")
+                            Priority.HIGH -> Triple(PriorityHighBg, PriorityHighText, "High")
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { viewModel.onPrioritySelected(priority) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) bgColor else MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                width = if (isSelected) 1.5.dp else 1.dp,
+                                color = if (isSelected) textColor else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                            )
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 13.sp
+                                    ),
+                                    color = if (isSelected) textColor else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                         }
                     }
                 }

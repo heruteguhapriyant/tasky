@@ -26,6 +26,7 @@ private data class FormSnapshot(
     val title: String,
     val description: String,
     val categoryId: Int?,
+    val priority: Priority,
     val dueDate: Long?,
     val hasDueTime: Boolean,
     val status: TaskStatus
@@ -38,6 +39,7 @@ data class TaskFormUiState(
     val description: String = "",
     val selectedCategory: Category? = null,
     val availableCategories: List<Category> = emptyList(),
+    val priority: Priority = Priority.MEDIUM,
     val dueDate: Long? = null,
     val hasDueTime: Boolean = false,
     val status: TaskStatus = TaskStatus.TODO,
@@ -102,6 +104,7 @@ class TaskFormViewModel @Inject constructor(
                         title = loadedTask.title,
                         description = loadedTask.description ?: "",
                         categoryId = matchingCategory?.id,
+                        priority = loadedTask.priority,
                         dueDate = loadedTask.dueDate,
                         hasDueTime = loadedTask.hasDueTime,
                         status = loadedTask.status
@@ -113,6 +116,7 @@ class TaskFormViewModel @Inject constructor(
                             title = snapshot.title,
                             description = snapshot.description,
                             selectedCategory = matchingCategory,
+                            priority = snapshot.priority,
                             dueDate = snapshot.dueDate,
                             hasDueTime = snapshot.hasDueTime,
                             status = snapshot.status,
@@ -132,6 +136,7 @@ class TaskFormViewModel @Inject constructor(
                 title = "",
                 description = "",
                 categoryId = defaultCategory?.id,
+                priority = Priority.MEDIUM,
                 dueDate = null,
                 hasDueTime = false,
                 status = TaskStatus.TODO
@@ -158,6 +163,7 @@ class TaskFormViewModel @Inject constructor(
                 next.title != baseline.title ||
                     next.description != baseline.description ||
                     next.selectedCategory?.id != baseline.categoryId ||
+                    next.priority != baseline.priority ||
                     next.dueDate != baseline.dueDate ||
                     next.hasDueTime != baseline.hasDueTime ||
                     next.status != baseline.status
@@ -183,6 +189,10 @@ class TaskFormViewModel @Inject constructor(
 
     fun onCategorySelected(category: Category) {
         updateState { it.copy(selectedCategory = category) }
+    }
+
+    fun onPrioritySelected(priority: Priority) {
+        updateState { it.copy(priority = priority) }
     }
 
     fun onDateSelected(dateMillis: Long, preserveTime: Boolean) {
@@ -264,7 +274,7 @@ class TaskFormViewModel @Inject constructor(
             description = currentState.description.trim().ifEmpty { null },
             categoryId = category.id,
             status = currentState.status,
-            priority = original?.priority ?: Priority.MEDIUM,
+            priority = currentState.priority,
             dueDate = currentState.dueDate,
             hasDueTime = currentState.hasDueTime && currentState.dueDate != null,
             createdAt = original?.createdAt ?: System.currentTimeMillis(),
