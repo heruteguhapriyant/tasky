@@ -19,10 +19,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -46,18 +47,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.heruteguhapriyant.tasky.domain.model.TaskStatus
 import com.heruteguhapriyant.tasky.ui.components.CategoryPill
-import com.heruteguhapriyant.tasky.ui.components.PriorityPill
 import com.heruteguhapriyant.tasky.ui.theme.AccentDeleteRed
 import com.heruteguhapriyant.tasky.ui.theme.AccentSkyBlue
+import com.heruteguhapriyant.tasky.ui.theme.FilterActiveGreen
 import com.heruteguhapriyant.tasky.ui.theme.OnAccentDeleteRed
 import com.heruteguhapriyant.tasky.ui.theme.OnAccentSkyBlue
+import com.heruteguhapriyant.tasky.ui.theme.OnFilterActiveGreen
+import com.heruteguhapriyant.tasky.ui.theme.PriorityHighBg
+import com.heruteguhapriyant.tasky.ui.theme.PriorityLowBg
+import com.heruteguhapriyant.tasky.ui.theme.StatusCompleted
+import com.heruteguhapriyant.tasky.ui.theme.StatusOverdue
+import com.heruteguhapriyant.tasky.ui.theme.StatusPending
 import com.heruteguhapriyant.tasky.util.DateTimeUtils
 import kotlinx.coroutines.flow.collectLatest
 
@@ -66,7 +77,8 @@ import kotlinx.coroutines.flow.collectLatest
 fun TaskDetailScreen(
     viewModel: TaskDetailViewModel = hiltViewModel(),
     onNavigateBack: () -> Unit,
-    onNavigateToEditTask: (Int) -> Unit
+    onNavigateToEditTask: (Int) -> Unit,
+    onTaskDeleted: (String) -> Unit = { onNavigateBack() }
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -75,7 +87,7 @@ fun TaskDetailScreen(
     LaunchedEffect(key1 = true) {
         viewModel.eventFlow.collectLatest { event ->
             when (event) {
-                is TaskDetailUiEvent.TaskDeleted -> onNavigateBack()
+                is TaskDetailUiEvent.TaskDeleted -> onTaskDeleted(event.taskTitle)
                 is TaskDetailUiEvent.ShowError -> snackbarHostState.showSnackbar(event.message)
             }
         }
@@ -91,7 +103,7 @@ fun TaskDetailScreen(
                 )
             },
             text = {
-                Text("Tugas \"${uiState.task?.title}\" akan dihapus. Anda dapat membatalkannya melalui Undo di notifikasi.")
+                Text("Tugas \"${uiState.task?.title}\" akan dihapus. Anda dapat membatalkannya melalui tombol Undo pada notifikasi.")
             },
             confirmButton = {
                 Button(
@@ -155,6 +167,8 @@ fun TaskDetailScreen(
         } else {
             val task = uiState.task!!
             val category = uiState.category
+            val isCompleted = task.status == TaskStatus.COMPLETED
+            val isOverdue = !isCompleted && DateTimeUtils.isOverdue(task.dueDate, task.hasDueTime)
 
             Column(
                 modifier = Modifier
@@ -169,12 +183,17 @@ fun TaskDetailScreen(
                     text = task.title,
                     style = MaterialTheme.typography.headlineMedium.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 24.sp
+                        fontSize = 24.sp,
+                        textDecoration = if (isCompleted) TextDecoration.LineThrough else TextDecoration.None
                     ),
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = if (isCompleted) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onBackground
+                    }
                 )
 
-                // Badges Row
+                // Badges Row: Category + Status (Priority UI deferred to V2 per PRD 4.4)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -183,33 +202,69 @@ fun TaskDetailScreen(
                         name = category?.name ?: "Other",
                         icon = category?.icon ?: ""
                     )
-                    PriorityPill(priority = task.priority)
+
+                    val (statusLabel, statusBg, statusColor) = when {
+                        isCompleted -> Triple("Completed", PriorityLowBg, StatusCompleted)
+                        isOverdue -> Triple("Overdue", PriorityHighBg, StatusOverdue)
+                        else -> Triple("Pending", AccentSkyBlue.copy(alpha = 0.25f), StatusPending)
+                    }
+                    StatusPill(
+                        label = statusLabel,
+                        backgroundColor = statusBg,
+                        textColor = statusColor
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                // One-tap Complete / Uncomplete Button (PRD 9)
+                Button(
+                    onClick = viewModel::onToggleCompleted,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isCompleted) MaterialTheme.colorScheme.surface else FilterActiveGreen,
+                        contentColor = if (isCompleted) MaterialTheme.colorScheme.onSurface else OnFilterActiveGreen
+                    ),
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    Icon(
+                        imageVector = if (isCompleted) Icons.Default.RadioButtonUnchecked else Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (isCompleted) "Tandai Belum Selesai" else "Tandai Selesai",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                    )
+                }
 
                 // Info Cards Stack
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // Deadline Card
                     InfoRowCard(
                         icon = Icons.Default.CalendarToday,
                         title = "Deadline",
-                        subtitle = DateTimeUtils.formatFullDateTime(task.dueDate, task.hasDueTime)
+                        subtitle = DateTimeUtils.formatFullDateTime(task.dueDate, task.hasDueTime),
+                        subtitleColor = if (isOverdue) StatusOverdue else MaterialTheme.colorScheme.onSurface
                     )
 
-                    // Project Card
-                    InfoRowCard(
-                        icon = Icons.Default.Description,
-                        title = "Project",
-                        subtitle = "Membuat To-Do App"
-                    )
-
-                    // Category Card
                     InfoRowCard(
                         icon = Icons.Default.LocalOffer,
                         title = "Category",
-                        subtitle = category?.name ?: "Other"
+                        subtitle = "${category?.icon ?: "📁"} ${category?.name ?: "Other"}"
                     )
+
+                    if (isCompleted && task.completedAt != null) {
+                        InfoRowCard(
+                            icon = Icons.Default.CheckCircle,
+                            title = "Diselesaikan pada",
+                            subtitle = DateTimeUtils.formatFullDateTime(task.completedAt, hasDueTime = true)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -253,7 +308,7 @@ fun TaskDetailScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 // Action Buttons Row (Edit & Delete)
                 Row(
@@ -318,10 +373,35 @@ fun TaskDetailScreen(
 }
 
 @Composable
+private fun StatusPill(
+    label: String,
+    backgroundColor: Color,
+    textColor: Color
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(backgroundColor)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold
+            ),
+            color = textColor
+        )
+    }
+}
+
+@Composable
 private fun InfoRowCard(
     icon: ImageVector,
     title: String,
-    subtitle: String
+    subtitle: String,
+    subtitleColor: Color = MaterialTheme.colorScheme.onSurface
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -362,7 +442,7 @@ private fun InfoRowCard(
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp
                     ),
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = subtitleColor
                 )
             }
         }

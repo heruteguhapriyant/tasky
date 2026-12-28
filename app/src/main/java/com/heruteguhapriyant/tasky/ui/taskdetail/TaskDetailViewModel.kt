@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -27,7 +26,7 @@ data class TaskDetailUiState(
 )
 
 sealed class TaskDetailUiEvent {
-    data object TaskDeleted : TaskDetailUiEvent()
+    data class TaskDeleted(val taskTitle: String) : TaskDetailUiEvent()
     data class ShowError(val message: String) : TaskDetailUiEvent()
 }
 
@@ -46,9 +45,6 @@ class TaskDetailViewModel @Inject constructor(
     private val _eventFlow = MutableSharedFlow<TaskDetailUiEvent>()
     val eventFlow: SharedFlow<TaskDetailUiEvent> = _eventFlow.asSharedFlow()
 
-    // Cache recently deleted task for Undo support in memory
-    private var recentlyDeletedTask: Task? = null
-
     init {
         loadTaskDetail()
     }
@@ -66,8 +62,26 @@ class TaskDetailViewModel @Inject constructor(
                         )
                     }
                 } else {
-                    _uiState.update { it.copy(isLoading = false) }
+                    _uiState.update { it.copy(task = null, isLoading = false) }
                 }
+            }
+        }
+    }
+
+    fun onToggleCompleted() {
+        val currentTask = _uiState.value.task ?: return
+        viewModelScope.launch {
+            try {
+                val result = taskRepository.toggleTaskCompleted(currentTask.id)
+                if (result.isFailure) {
+                    _eventFlow.emit(
+                        TaskDetailUiEvent.ShowError(
+                            result.exceptionOrNull()?.message ?: "Gagal memperbarui status tugas"
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                _eventFlow.emit(TaskDetailUiEvent.ShowError("Terjadi kesalahan: ${e.message}"))
             }
         }
     }
@@ -82,29 +96,22 @@ class TaskDetailViewModel @Inject constructor(
 
     fun onConfirmDelete() {
         val currentTask = _uiState.value.task ?: return
-        recentlyDeletedTask = currentTask
         _uiState.update { it.copy(showDeleteDialog = false) }
 
         viewModelScope.launch {
             try {
                 val result = taskRepository.deleteTask(currentTask.id)
                 if (result.isSuccess) {
-                    _eventFlow.emit(TaskDetailUiEvent.TaskDeleted)
+                    _eventFlow.emit(TaskDetailUiEvent.TaskDeleted(currentTask.title))
                 } else {
-                    _eventFlow.emit(TaskDetailUiEvent.ShowError(result.exceptionOrNull()?.message ?: "Gagal menghapus task"))
+                    _eventFlow.emit(
+                        TaskDetailUiEvent.ShowError(
+                            result.exceptionOrNull()?.message ?: "Gagal menghapus task"
+                        )
+                    )
                 }
             } catch (e: Exception) {
                 _eventFlow.emit(TaskDetailUiEvent.ShowError("Terjadi kesalahan: ${e.message}"))
-            }
-        }
-    }
-
-    fun undoDelete() {
-        viewModelScope.launch {
-            try {
-                taskRepository.restoreRecentlyDeletedTask()
-            } catch (e: Exception) {
-                _eventFlow.emit(TaskDetailUiEvent.ShowError("Gagal membatalkan penghapusan: ${e.message}"))
             }
         }
     }

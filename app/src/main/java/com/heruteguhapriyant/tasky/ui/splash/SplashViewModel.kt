@@ -2,6 +2,7 @@ package com.heruteguhapriyant.tasky.ui.splash
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.heruteguhapriyant.tasky.domain.repository.CategoryRepository
 import com.heruteguhapriyant.tasky.domain.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
@@ -20,25 +21,27 @@ sealed class SplashDestination {
 
 @HiltViewModel
 class SplashViewModel @Inject constructor(
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val categoryRepository: CategoryRepository
 ) : ViewModel() {
 
     private val _destination = MutableStateFlow<SplashDestination>(SplashDestination.Loading)
     val destination: StateFlow<SplashDestination> = _destination.asStateFlow()
 
     init {
-        checkOnboardingStatus()
+        initializeAndNavigate()
     }
 
-    private fun checkOnboardingStatus() {
+    private fun initializeAndNavigate() {
         viewModelScope.launch {
-            // Short minimal delay for smooth splash impression
-            delay(1000)
+            // Ensure Room DB is initialized and default categories are seeded during splash
+            categoryRepository.ensureDefaultCategoriesSeeded()
+            delay(800)
             val isCompleted = settingsRepository.isOnboardingCompleted().first()
-            if (isCompleted) {
-                _destination.value = SplashDestination.Dashboard
+            _destination.value = if (isCompleted) {
+                SplashDestination.Dashboard
             } else {
-                _destination.value = SplashDestination.Onboarding
+                SplashDestination.Onboarding
             }
         }
     }

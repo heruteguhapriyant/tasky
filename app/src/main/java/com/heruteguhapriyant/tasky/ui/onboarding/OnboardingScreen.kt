@@ -57,7 +57,7 @@ private val SLIDES = listOf(
     OnboardingSlide(
         icon = "🏷️",
         title = "Organisasi Tugas Rapi",
-        description = "Kategorikan tugas belajar, kerja, maupun pribadi. Atur deadline dan prioritas agar produktivitas Anda tetap terarah."
+        description = "Kategorikan tugas belajar, kerja, maupun pribadi. Atur deadline agar produktivitas Anda tetap terarah."
     ),
     OnboardingSlide(
         icon = "📊",

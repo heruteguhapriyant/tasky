@@ -22,7 +22,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by mainViewModel.themeMode.collectAsStateWithLifecycle()
             TaskyTheme(themeMode = themeMode) {
-                TaskyApp()
+                TaskyApp(
+                    onRestoreDeletedTask = { mainViewModel.restoreRecentlyDeletedTask() }
+                )
             }
         }
     }

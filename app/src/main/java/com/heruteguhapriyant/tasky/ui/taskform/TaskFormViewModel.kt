@@ -8,6 +8,7 @@ import com.heruteguhapriyant.tasky.domain.model.Priority
 import com.heruteguhapriyant.tasky.domain.model.Task
 import com.heruteguhapriyant.tasky.domain.model.TaskStatus
 import com.heruteguhapriyant.tasky.domain.repository.CategoryRepository
+import com.heruteguhapriyant.tasky.domain.repository.SettingsRepository
 import com.heruteguhapriyant.tasky.domain.repository.TaskRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -21,6 +22,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+private data class FormSnapshot(
+    val title: String,
+    val description: String,
+    val categoryId: Int?,
+    val dueDate: Long?,
+    val hasDueTime: Boolean,
+    val status: TaskStatus
+)
+
 data class TaskFormUiState(
     val taskId: Int? = null,
     val isEditMode: Boolean = false,
@@ -28,17 +38,26 @@ data class TaskFormUiState(
     val description: String = "",
     val selectedCategory: Category? = null,
     val availableCategories: List<Category> = emptyList(),
-    val priority: Priority = Priority.MEDIUM,
     val dueDate: Long? = null,
     val hasDueTime: Boolean = false,
     val status: TaskStatus = TaskStatus.TODO,
-    val taskType: String = "Task",
     val titleError: String? = null,
-    val isLoading: Boolean = false
-)
+    val isLoading: Boolean = true,
+    val isSaving: Boolean = false,
+    val hasUnsavedChanges: Boolean = false,
+    val showDiscardDialog: Boolean = false
+) {
+    val canSave: Boolean
+        get() = title.trim().isNotEmpty() &&
+            title.trim().length <= 100 &&
+            description.length <= 1000 &&
+            selectedCategory != null &&
+            !isSaving
+}
 
 sealed class TaskFormUiEvent {
     data object SaveSuccess : TaskFormUiEvent()
+    data object ConfirmDiscard : TaskFormUiEvent()
     data class ShowError(val message: String) : TaskFormUiEvent()
 }
 
@@ -46,16 +65,22 @@ sealed class TaskFormUiEvent {
 class TaskFormViewModel @Inject constructor(
     private val taskRepository: TaskRepository,
     private val categoryRepository: CategoryRepository,
+    private val settingsRepository: SettingsRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
     private val taskId: Int? = savedStateHandle.get<String>("taskId")?.toIntOrNull()
 
-    private val _uiState = MutableStateFlow(TaskFormUiState(taskId = taskId, isEditMode = taskId != null))
+    private val _uiState = MutableStateFlow(
+        TaskFormUiState(taskId = taskId, isEditMode = taskId != null)
+    )
     val uiState: StateFlow<TaskFormUiState> = _uiState.asStateFlow()
 
     private val _eventFlow = MutableSharedFlow<TaskFormUiEvent>()
     val eventFlow: SharedFlow<TaskFormUiEvent> = _eventFlow.asSharedFlow()
+
+    private var existingTask: Task? = null
+    private var initialSnapshot: FormSnapshot? = null
 
     init {
         loadCategoriesAndTask()
@@ -63,67 +88,156 @@ class TaskFormViewModel @Inject constructor(
 
     private fun loadCategoriesAndTask() {
         viewModelScope.launch {
+            categoryRepository.ensureDefaultCategoriesSeeded()
             val categories = categoryRepository.getCategories().firstOrNull() ?: emptyList()
-            val defaultCategory = categories.firstOrNull { it.isSystem } ?: categories.firstOrNull()
+            val systemCategory = categories.firstOrNull { it.isSystem } ?: categories.firstOrNull()
 
+            if (taskId != null) {
+                val loadedTask = taskRepository.getTaskByIdDirect(taskId)
+                existingTask = loadedTask
+                if (loadedTask != null) {
+                    val matchingCategory = categories.firstOrNull { it.id == loadedTask.categoryId }
+                        ?: systemCategory
+                    val snapshot = FormSnapshot(
+                        title = loadedTask.title,
+                        description = loadedTask.description ?: "",
+                        categoryId = matchingCategory?.id,
+                        dueDate = loadedTask.dueDate,
+                        hasDueTime = loadedTask.hasDueTime,
+                        status = loadedTask.status
+                    )
+                    initialSnapshot = snapshot
+                    _uiState.update {
+                        it.copy(
+                            availableCategories = categories,
+                            title = snapshot.title,
+                            description = snapshot.description,
+                            selectedCategory = matchingCategory,
+                            dueDate = snapshot.dueDate,
+                            hasDueTime = snapshot.hasDueTime,
+                            status = snapshot.status,
+                            isLoading = false,
+                            hasUnsavedChanges = false
+                        )
+                    }
+                    return@launch
+                }
+            }
+
+            // Create mode: PRD 9 -> default kategori terakhir dipakai atau Other
+            val lastUsedCategoryId = settingsRepository.getLastUsedCategoryId().firstOrNull()
+            val defaultCategory = categories.firstOrNull { it.id == lastUsedCategoryId }
+                ?: systemCategory
+            val snapshot = FormSnapshot(
+                title = "",
+                description = "",
+                categoryId = defaultCategory?.id,
+                dueDate = null,
+                hasDueTime = false,
+                status = TaskStatus.TODO
+            )
+            initialSnapshot = snapshot
             _uiState.update {
                 it.copy(
                     availableCategories = categories,
-                    selectedCategory = it.selectedCategory ?: defaultCategory
+                    selectedCategory = defaultCategory,
+                    isLoading = false,
+                    hasUnsavedChanges = false
                 )
-            }
-
-            if (taskId != null) {
-                val existingTask = taskRepository.getTaskByIdDirect(taskId)
-                if (existingTask != null) {
-                    val matchingCategory = categories.firstOrNull { it.id == existingTask.categoryId }
-                    _uiState.update {
-                        it.copy(
-                            title = existingTask.title,
-                            description = existingTask.description ?: "",
-                            selectedCategory = matchingCategory ?: defaultCategory,
-                            priority = existingTask.priority,
-                            dueDate = existingTask.dueDate,
-                            hasDueTime = existingTask.hasDueTime,
-                            status = existingTask.status
-                        )
-                    }
-                }
             }
         }
     }
 
+    private fun updateState(transform: (TaskFormUiState) -> TaskFormUiState) {
+        _uiState.update { current ->
+            val next = transform(current)
+            val baseline = initialSnapshot
+            val dirty = if (baseline == null) {
+                false
+            } else {
+                next.title != baseline.title ||
+                    next.description != baseline.description ||
+                    next.selectedCategory?.id != baseline.categoryId ||
+                    next.dueDate != baseline.dueDate ||
+                    next.hasDueTime != baseline.hasDueTime ||
+                    next.status != baseline.status
+            }
+            next.copy(hasUnsavedChanges = dirty)
+        }
+    }
+
     fun onTitleChanged(newTitle: String) {
-        _uiState.update {
+        val limited = if (newTitle.length <= 100) newTitle else newTitle.take(100)
+        updateState {
             it.copy(
-                title = newTitle,
-                titleError = if (newTitle.trim().isEmpty()) "Judul tidak boleh kosong" else null
+                title = limited,
+                titleError = if (limited.trim().isEmpty()) "Judul tidak boleh kosong" else null
             )
         }
     }
 
     fun onDescriptionChanged(newDesc: String) {
-        _uiState.update { it.copy(description = newDesc) }
+        val limited = if (newDesc.length <= 1000) newDesc else newDesc.take(1000)
+        updateState { it.copy(description = limited) }
     }
 
     fun onCategorySelected(category: Category) {
-        _uiState.update { it.copy(selectedCategory = category) }
+        updateState { it.copy(selectedCategory = category) }
     }
 
-    fun onPrioritySelected(priority: Priority) {
-        _uiState.update { it.copy(priority = priority) }
+    fun onDateSelected(dateMillis: Long, preserveTime: Boolean) {
+        updateState {
+            it.copy(
+                dueDate = dateMillis,
+                hasDueTime = if (preserveTime) it.hasDueTime else false
+            )
+        }
     }
 
-    fun onDeadlineSelected(dateMillis: Long?, hasDueTime: Boolean) {
-        _uiState.update { it.copy(dueDate = dateMillis, hasDueTime = hasDueTime) }
+    fun onTimeSelected(dateTimeMillis: Long) {
+        updateState {
+            it.copy(
+                dueDate = dateTimeMillis,
+                hasDueTime = true
+            )
+        }
+    }
+
+    fun onClearTime() {
+        updateState {
+            it.copy(hasDueTime = false)
+        }
+    }
+
+    fun onClearDeadline() {
+        updateState {
+            it.copy(dueDate = null, hasDueTime = false)
+        }
     }
 
     fun onStatusSelected(status: TaskStatus) {
-        _uiState.update { it.copy(status = status) }
+        updateState { it.copy(status = status) }
     }
 
-    fun onTaskTypeSelected(type: String) {
-        _uiState.update { it.copy(taskType = type) }
+    fun onBackRequested() {
+        if (_uiState.value.hasUnsavedChanges) {
+            _uiState.update { it.copy(showDiscardDialog = true) }
+        } else {
+            viewModelScope.launch {
+                _eventFlow.emit(TaskFormUiEvent.ConfirmDiscard)
+            }
+        }
+    }
+
+    fun onDismissDiscardDialog() {
+        _uiState.update { it.copy(showDiscardDialog = false) }
+    }
+
+    fun onConfirmDiscard() {
+        _uiState.update { it.copy(showDiscardDialog = false) }
+        viewModelScope.launch {
+            _eventFlow.emit(TaskFormUiEvent.ConfirmDiscard)
+        }
     }
 
     fun saveTask() {
@@ -135,29 +249,47 @@ class TaskFormViewModel @Inject constructor(
             return
         }
 
-        val categoryId = currentState.selectedCategory?.id ?: 1
+        val category = currentState.selectedCategory
+        if (category == null) {
+            viewModelScope.launch {
+                _eventFlow.emit(TaskFormUiEvent.ShowError("Kategori belum tersedia."))
+            }
+            return
+        }
 
+        val original = existingTask
         val taskToSave = Task(
             id = currentState.taskId ?: 0,
             title = trimmedTitle,
             description = currentState.description.trim().ifEmpty { null },
-            categoryId = categoryId,
+            categoryId = category.id,
             status = currentState.status,
-            priority = currentState.priority,
+            priority = original?.priority ?: Priority.MEDIUM,
             dueDate = currentState.dueDate,
-            hasDueTime = currentState.hasDueTime,
-            completedAt = if (currentState.status == TaskStatus.COMPLETED) System.currentTimeMillis() else null
+            hasDueTime = currentState.hasDueTime && currentState.dueDate != null,
+            createdAt = original?.createdAt ?: System.currentTimeMillis(),
+            completedAt = original?.completedAt
         )
+
+        _uiState.update { it.copy(isSaving = true) }
 
         viewModelScope.launch {
             try {
                 val result = taskRepository.saveTask(taskToSave)
                 if (result.isSuccess) {
+                    settingsRepository.setLastUsedCategoryId(category.id)
+                    _uiState.update { it.copy(isSaving = false, hasUnsavedChanges = false) }
                     _eventFlow.emit(TaskFormUiEvent.SaveSuccess)
                 } else {
-                    _eventFlow.emit(TaskFormUiEvent.ShowError(result.exceptionOrNull()?.message ?: "Gagal menyimpan task"))
+                    _uiState.update { it.copy(isSaving = false) }
+                    _eventFlow.emit(
+                        TaskFormUiEvent.ShowError(
+                            result.exceptionOrNull()?.message ?: "Gagal menyimpan task"
+                        )
+                    )
                 }
             } catch (e: Exception) {
+                _uiState.update { it.copy(isSaving = false) }
                 _eventFlow.emit(TaskFormUiEvent.ShowError("Terjadi kesalahan: ${e.message}"))
             }
         }
