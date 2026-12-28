@@ -165,6 +165,16 @@ Ringkasan; versi lengkap ada di [`docs/PRD.md`](docs/PRD.md) bagian 4.
 | M4 | Dashboard, splash, onboarding, settings, dark mode |
 | M5 | Polish, empty/error state, uji di HP, build APK |
 
+## Milestone V2
+
+| Milestone | Isi |
+|---|---|
+| V2-M1 | Priority UI (Create/Edit, Card, Detail) serta filter dan pengurutan prioritas |
+| V2-M2 | Skema database v2 (`goals`, `projects`, `reminders`, `recurring_tasks`), `MIGRATION_1_2`, export schema, dan `MigrationTestHelper` |
+| V2-M3 | Layar Reminder (WorkManager + notifikasi lokal offline) dan Recurring Task |
+| V2-M4 | Layar Productivity: manajemen Goals & Project, relasi ke task, dan progress otomatis |
+| V2-M5 | Tab Calendar di Productivity (kalender bulanan + daftar task per tanggal) dan polish V2 |
+
 ---
 
 ## Lisensi
