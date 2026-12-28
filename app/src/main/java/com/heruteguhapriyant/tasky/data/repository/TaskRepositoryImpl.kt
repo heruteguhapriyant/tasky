@@ -4,9 +4,11 @@ import com.heruteguhapriyant.tasky.data.local.dao.TaskDao
 import com.heruteguhapriyant.tasky.data.mapper.toDomain
 import com.heruteguhapriyant.tasky.data.mapper.toEntity
 import com.heruteguhapriyant.tasky.domain.model.DashboardSummary
+import com.heruteguhapriyant.tasky.domain.model.Priority
 import com.heruteguhapriyant.tasky.domain.model.Task
 import com.heruteguhapriyant.tasky.domain.model.TaskStatus
 import com.heruteguhapriyant.tasky.domain.repository.TaskRepository
+import com.heruteguhapriyant.tasky.domain.repository.TaskSortOption
 import com.heruteguhapriyant.tasky.domain.repository.TaskStatusFilter
 import com.heruteguhapriyant.tasky.domain.util.TaskRules
 import kotlinx.coroutines.flow.Flow
@@ -31,13 +33,19 @@ class TaskRepositoryImpl(
     override fun getTasksByFilter(
         statusFilter: TaskStatusFilter,
         categoryId: Int?,
-        searchQuery: String?
+        searchQuery: String?,
+        priority: Priority?,
+        sortOption: TaskSortOption
     ): Flow<List<Task>> {
         val query = searchQuery?.trim()?.ifEmpty { null }
         return taskDao.getTasksByCategoryAndSearch(categoryId, query).map { list ->
             val now = System.currentTimeMillis()
             val domainTasks = list.map { it.toDomain() }
-            when (statusFilter) {
+                .let { tasks ->
+                    if (priority == null) tasks else tasks.filter { it.priority == priority }
+                }
+
+            val statusFiltered = when (statusFilter) {
                 TaskStatusFilter.ALL -> domainTasks
                 TaskStatusFilter.COMPLETED -> domainTasks.filter { it.status == TaskStatus.COMPLETED }
                 TaskStatusFilter.OVERDUE -> domainTasks.filter {
@@ -49,7 +57,29 @@ class TaskRepositoryImpl(
                         !TaskRules.isOverdue(it.dueDate, it.hasDueTime, now)
                 }
             }
+
+            when (sortOption) {
+                TaskSortOption.NEWEST -> statusFiltered.sortedByDescending { it.createdAt }
+                TaskSortOption.PRIORITY_HIGH_FIRST -> statusFiltered.sortedWith(
+                    compareBy<Task> { priorityRank(it.priority) }
+                        .thenByDescending { it.createdAt }
+                )
+                TaskSortOption.DEADLINE_SOONEST -> statusFiltered.sortedWith(
+                    compareBy<Task> { it.dueDate == null }
+                        .thenBy { task ->
+                            task.dueDate?.let { TaskRules.getEffectiveDeadlineMillis(it, task.hasDueTime) }
+                                ?: Long.MAX_VALUE
+                        }
+                        .thenByDescending { it.createdAt }
+                )
+            }
         }
+    }
+
+    private fun priorityRank(priority: Priority): Int = when (priority) {
+        Priority.HIGH -> 0
+        Priority.MEDIUM -> 1
+        Priority.LOW -> 2
     }
 
     override fun getTaskById(id: Int): Flow<Task?> {

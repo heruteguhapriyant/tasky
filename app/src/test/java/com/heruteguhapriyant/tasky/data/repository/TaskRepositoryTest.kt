@@ -2,8 +2,10 @@ package com.heruteguhapriyant.tasky.data.repository
 
 import com.heruteguhapriyant.tasky.data.local.dao.TaskDao
 import com.heruteguhapriyant.tasky.data.local.entity.TaskEntity
+import com.heruteguhapriyant.tasky.domain.model.Priority
 import com.heruteguhapriyant.tasky.domain.model.Task
 import com.heruteguhapriyant.tasky.domain.model.TaskStatus
+import com.heruteguhapriyant.tasky.domain.repository.TaskSortOption
 import com.heruteguhapriyant.tasky.domain.repository.TaskStatusFilter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -163,6 +165,56 @@ class TaskRepositoryTest {
 
         assertEquals(1, results.size)
         assertEquals("Task B", results[0].title)
+    }
+
+    @Test
+    fun getTasksByFilter_withPriorityFilter_returnsMatchingPriorityOnly() = runBlocking {
+        fakeTaskDao.tasks.add(TaskEntity(id = 1, title = "Low Task", categoryId = 1, priority = Priority.LOW))
+        fakeTaskDao.tasks.add(TaskEntity(id = 2, title = "High Task", categoryId = 1, priority = Priority.HIGH))
+        fakeTaskDao.tasks.add(TaskEntity(id = 3, title = "Medium Task", categoryId = 1, priority = Priority.MEDIUM))
+
+        val highOnly = repository.getTasksByFilter(
+            statusFilter = TaskStatusFilter.ALL,
+            priority = Priority.HIGH
+        ).first()
+
+        assertEquals(listOf("High Task"), highOnly.map { it.title })
+    }
+
+    @Test
+    fun getTasksByFilter_sortByPriorityHighFirst_ordersHighMediumLow() = runBlocking {
+        fakeTaskDao.tasks.add(TaskEntity(id = 1, title = "Low", categoryId = 1, priority = Priority.LOW, createdAt = 300L))
+        fakeTaskDao.tasks.add(TaskEntity(id = 2, title = "Medium", categoryId = 1, priority = Priority.MEDIUM, createdAt = 200L))
+        fakeTaskDao.tasks.add(TaskEntity(id = 3, title = "High Older", categoryId = 1, priority = Priority.HIGH, createdAt = 100L))
+        fakeTaskDao.tasks.add(TaskEntity(id = 4, title = "High Newer", categoryId = 1, priority = Priority.HIGH, createdAt = 400L))
+
+        val sorted = repository.getTasksByFilter(
+            statusFilter = TaskStatusFilter.ALL,
+            sortOption = TaskSortOption.PRIORITY_HIGH_FIRST
+        ).first()
+
+        assertEquals(
+            listOf("High Newer", "High Older", "Medium", "Low"),
+            sorted.map { it.title }
+        )
+    }
+
+    @Test
+    fun getTasksByFilter_sortByDeadlineSoonest_ordersSoonestFirstAndNullLast() = runBlocking {
+        val base = System.currentTimeMillis() + 100_000L
+        fakeTaskDao.tasks.add(TaskEntity(id = 1, title = "No Deadline", categoryId = 1, dueDate = null, createdAt = 500L))
+        fakeTaskDao.tasks.add(TaskEntity(id = 2, title = "Later", categoryId = 1, dueDate = base + 50_000L, hasDueTime = true))
+        fakeTaskDao.tasks.add(TaskEntity(id = 3, title = "Soonest", categoryId = 1, dueDate = base + 10_000L, hasDueTime = true))
+
+        val sorted = repository.getTasksByFilter(
+            statusFilter = TaskStatusFilter.ALL,
+            sortOption = TaskSortOption.DEADLINE_SOONEST
+        ).first()
+
+        assertEquals(
+            listOf("Soonest", "Later", "No Deadline"),
+            sorted.map { it.title }
+        )
     }
 
     @Test
