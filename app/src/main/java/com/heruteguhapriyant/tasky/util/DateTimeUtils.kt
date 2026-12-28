@@ -1,63 +1,64 @@
 package com.heruteguhapriyant.tasky.util
 
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
+import com.heruteguhapriyant.tasky.domain.util.TaskRules
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 object DateTimeUtils {
-    private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
-    private val dateFormat = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
-    private val fullDateTimeFormat = SimpleDateFormat("MMM dd, yyyy - HH:mm", Locale.getDefault())
+    private fun timeFormatter(): DateTimeFormatter =
+        DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
 
-    fun formatTime(epochMillis: Long?): String {
+    private fun dateFormatter(): DateTimeFormatter =
+        DateTimeFormatter.ofPattern("MMM dd, yyyy", Locale.getDefault())
+
+    private fun fullDateTimeFormatter(): DateTimeFormatter =
+        DateTimeFormatter.ofPattern("MMM dd, yyyy - HH:mm", Locale.getDefault())
+
+    fun formatTime(epochMillis: Long?, zoneId: ZoneId = ZoneId.systemDefault()): String {
         if (epochMillis == null) return ""
-        return timeFormat.format(Date(epochMillis))
+        return Instant.ofEpochMilli(epochMillis).atZone(zoneId).format(timeFormatter())
     }
 
-    fun formatDate(epochMillis: Long?): String {
+    fun formatDate(epochMillis: Long?, zoneId: ZoneId = ZoneId.systemDefault()): String {
         if (epochMillis == null) return ""
-        return dateFormat.format(Date(epochMillis))
+        return Instant.ofEpochMilli(epochMillis).atZone(zoneId).format(dateFormatter())
     }
 
-    fun formatFullDateTime(epochMillis: Long?, hasDueTime: Boolean = true): String {
-        if (epochMillis == null) return "No deadline"
+    fun formatFullDateTime(
+        epochMillis: Long?,
+        hasDueTime: Boolean = true,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): String {
+        if (epochMillis == null) return "Tanpa deadline"
+        val zoned = Instant.ofEpochMilli(epochMillis).atZone(zoneId)
         return if (hasDueTime) {
-            fullDateTimeFormat.format(Date(epochMillis))
+            zoned.format(fullDateTimeFormatter())
         } else {
-            dateFormat.format(Date(epochMillis))
+            zoned.format(dateFormatter())
         }
     }
 
-    fun isToday(epochMillis: Long?): Boolean {
+    fun isToday(epochMillis: Long?, zoneId: ZoneId = ZoneId.systemDefault()): Boolean {
         if (epochMillis == null) return false
-        val calTask = Calendar.getInstance().apply { timeInMillis = epochMillis }
-        val calNow = Calendar.getInstance()
-        return calTask.get(Calendar.YEAR) == calNow.get(Calendar.YEAR) &&
-                calTask.get(Calendar.DAY_OF_YEAR) == calNow.get(Calendar.DAY_OF_YEAR)
+        val taskDate = Instant.ofEpochMilli(epochMillis).atZone(zoneId).toLocalDate()
+        return taskDate == LocalDate.now(zoneId)
     }
 
-    fun isUpcoming(epochMillis: Long?): Boolean {
+    fun isUpcoming(epochMillis: Long?, zoneId: ZoneId = ZoneId.systemDefault()): Boolean {
         if (epochMillis == null) return false
-        val calTask = Calendar.getInstance().apply { timeInMillis = epochMillis }
-        val calNow = Calendar.getInstance()
-        return calTask.after(calNow) && !isToday(epochMillis)
+        val taskDate = Instant.ofEpochMilli(epochMillis).atZone(zoneId).toLocalDate()
+        return taskDate.isAfter(LocalDate.now(zoneId))
     }
 
-    fun isOverdue(epochMillis: Long?, hasDueTime: Boolean): Boolean {
-        if (epochMillis == null) return false
-        val now = System.currentTimeMillis()
-        if (hasDueTime) {
-            return epochMillis < now
-        } else {
-            val endOfDay = Calendar.getInstance().apply {
-                timeInMillis = epochMillis
-                set(Calendar.HOUR_OF_DAY, 23)
-                set(Calendar.MINUTE, 59)
-                set(Calendar.SECOND, 59)
-                set(Calendar.MILLISECOND, 999)
-            }.timeInMillis
-            return endOfDay < now
-        }
+    fun isOverdue(
+        epochMillis: Long?,
+        hasDueTime: Boolean,
+        nowMillis: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): Boolean {
+        return TaskRules.isOverdue(epochMillis, hasDueTime, nowMillis, zoneId)
     }
 }

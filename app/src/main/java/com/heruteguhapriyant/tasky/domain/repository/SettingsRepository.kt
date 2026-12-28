@@ -9,4 +9,7 @@ interface SettingsRepository {
 
     fun isOnboardingCompleted(): Flow<Boolean>
     suspend fun setOnboardingCompleted(completed: Boolean)
+
+    fun getLastUsedCategoryId(): Flow<Int?>
+    suspend fun setLastUsedCategoryId(categoryId: Int)
 }
