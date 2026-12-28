@@ -2,7 +2,6 @@ package com.heruteguhapriyant.tasky.data.repository
 
 import com.heruteguhapriyant.tasky.data.local.dao.CategoryDao
 import com.heruteguhapriyant.tasky.data.local.dao.CategoryWithTaskCountTuple
-import com.heruteguhapriyant.tasky.data.local.dao.TaskDao
 import com.heruteguhapriyant.tasky.data.local.entity.CategoryEntity
 import com.heruteguhapriyant.tasky.data.local.entity.TaskEntity
 import com.heruteguhapriyant.tasky.domain.model.Category
@@ -10,7 +9,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -23,8 +21,8 @@ class CategoryRepositoryTest {
 
     @Before
     fun setUp() {
-        fakeCategoryDao = FakeCategoryDao()
         fakeTaskDao = FakeTaskDao()
+        fakeCategoryDao = FakeCategoryDao(fakeTaskDao)
 
         // Setup default system category "Other"
         fakeCategoryDao.categories.add(
@@ -68,6 +66,17 @@ class CategoryRepositoryTest {
     }
 
     @Test
+    fun updateCategory_duplicateNameCaseInsensitive_returnsFailure() = runBlocking {
+        repository.addCategory("Work", "💼")
+        val id = repository.addCategory("Music", "🎵").getOrThrow().toInt()
+        val toUpdate = Category(id = id, name = "work", icon = "🎧", isSystem = false)
+
+        val result = repository.updateCategory(toUpdate)
+        assertTrue(result.isFailure)
+        assertEquals("Music", fakeCategoryDao.getCategoryById(id)?.name)
+    }
+
+    @Test
     fun updateCategory_normalCategory_updatesSuccessfully() = runBlocking {
         val id = repository.addCategory("Music", "🎵").getOrThrow().toInt()
         val toUpdate = Category(id = id, name = "Audio", icon = "🎧", isSystem = false)
@@ -101,23 +110,35 @@ class CategoryRepositoryTest {
         assertEquals(99, fakeTaskDao.tasks[1].categoryId)
         assertEquals(null, fakeCategoryDao.getCategoryById(catId))
     }
+
+    @Test
+    fun ensureDefaultCategoriesSeeded_whenEmpty_seedsSevenDefaultCategories() = runBlocking {
+        fakeCategoryDao.categories.clear()
+
+        repository.ensureDefaultCategoriesSeeded()
+
+        assertEquals(7, fakeCategoryDao.categories.size)
+        assertTrue(fakeCategoryDao.categories.any { it.name == "Other" && it.isSystem })
+    }
 }
 
-class FakeCategoryDao : CategoryDao {
+class FakeCategoryDao(
+    private val taskDao: FakeTaskDao = FakeTaskDao()
+) : CategoryDao {
     val categories = mutableListOf<CategoryEntity>()
     private var idCounter = 1
 
     override fun getAllCategories(): Flow<List<CategoryEntity>> = flowOf(categories)
 
     override fun getCategoriesWithTaskCount(): Flow<List<CategoryWithTaskCountTuple>> {
-        return flowOf(categories.map {
+        return flowOf(categories.map { cat ->
             CategoryWithTaskCountTuple(
-                id = it.id,
-                name = it.name,
-                icon = it.icon,
-                isSystem = it.isSystem,
-                createdAt = it.createdAt,
-                taskCount = 0
+                id = cat.id,
+                name = cat.name,
+                icon = cat.icon,
+                isSystem = cat.isSystem,
+                createdAt = cat.createdAt,
+                taskCount = taskDao.tasks.count { it.categoryId == cat.id }
             )
         })
     }
@@ -139,7 +160,7 @@ class FakeCategoryDao : CategoryDao {
     }
 
     override suspend fun insertCategories(categories: List<CategoryEntity>) {
-        this.categories.addAll(categories)
+        categories.forEach { insertCategory(it) }
     }
 
     override suspend fun updateCategory(category: CategoryEntity) {
@@ -151,10 +172,11 @@ class FakeCategoryDao : CategoryDao {
         categories.removeAll { it.id == category.id }
     }
 
-    override fun getCategoryTaskCount(categoryId: Int): Flow<Int> = flowOf(0)
+    override fun getCategoryTaskCount(categoryId: Int): Flow<Int> =
+        flowOf(taskDao.tasks.count { it.categoryId == categoryId })
 
     override suspend fun countTasksByCategoryId(categoryId: Int): Int {
-        return 2 // returns count of affected tasks
+        return taskDao.tasks.count { it.categoryId == categoryId }
     }
 
     override suspend fun getCategoryCount(): Int = categories.size

@@ -8,9 +8,9 @@ import com.heruteguhapriyant.tasky.domain.model.Task
 import com.heruteguhapriyant.tasky.domain.model.TaskStatus
 import com.heruteguhapriyant.tasky.domain.repository.TaskRepository
 import com.heruteguhapriyant.tasky.domain.repository.TaskStatusFilter
+import com.heruteguhapriyant.tasky.domain.util.TaskRules
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import java.util.Calendar
 
 class TaskRepositoryImpl(
     private val taskDao: TaskDao
@@ -42,12 +42,11 @@ class TaskRepositoryImpl(
                 TaskStatusFilter.COMPLETED -> domainTasks.filter { it.status == TaskStatus.COMPLETED }
                 TaskStatusFilter.OVERDUE -> domainTasks.filter {
                     it.status != TaskStatus.COMPLETED &&
-                    it.dueDate != null &&
-                    isTaskOverdue(it.dueDate, it.hasDueTime, now)
+                        TaskRules.isOverdue(it.dueDate, it.hasDueTime, now)
                 }
                 TaskStatusFilter.PENDING -> domainTasks.filter {
                     it.status != TaskStatus.COMPLETED &&
-                    (it.dueDate == null || !isTaskOverdue(it.dueDate, it.hasDueTime, now))
+                        !TaskRules.isOverdue(it.dueDate, it.hasDueTime, now)
                 }
             }
         }
@@ -66,17 +65,44 @@ class TaskRepositoryImpl(
         if (trimmedTitle.isEmpty() || trimmedTitle.length > 100) {
             return Result.failure(IllegalArgumentException("Judul task harus 1-100 karakter."))
         }
-        if (task.description != null && task.description.length > 1000) {
+        val normalizedDescription = task.description?.trim()?.ifEmpty { null }
+        if (normalizedDescription != null && normalizedDescription.length > 1000) {
             return Result.failure(IllegalArgumentException("Deskripsi task maksimal 1000 karakter."))
         }
 
         val currentTime = System.currentTimeMillis()
-        val entityToSave = task.copy(
-            title = trimmedTitle,
-            updatedAt = currentTime
-        ).toEntity()
-
-        return runCatching { taskDao.insertTask(entityToSave) }
+        return runCatching {
+            if (task.id == 0) {
+                val newEntity = task.copy(
+                    title = trimmedTitle,
+                    description = normalizedDescription,
+                    createdAt = currentTime,
+                    updatedAt = currentTime,
+                    completedAt = if (task.status == TaskStatus.COMPLETED) currentTime else null
+                ).toEntity()
+                taskDao.insertTask(newEntity)
+            } else {
+                val existing = taskDao.getTaskByIdDirect(task.id)
+                val resolvedCompletedAt = when {
+                    task.status != TaskStatus.COMPLETED -> null
+                    existing?.status == TaskStatus.COMPLETED && existing.completedAt != null -> existing.completedAt
+                    else -> currentTime
+                }
+                val updatedEntity = task.copy(
+                    title = trimmedTitle,
+                    description = normalizedDescription,
+                    createdAt = existing?.createdAt ?: task.createdAt,
+                    updatedAt = currentTime,
+                    completedAt = resolvedCompletedAt
+                ).toEntity()
+                if (existing != null) {
+                    taskDao.updateTask(updatedEntity)
+                    task.id.toLong()
+                } else {
+                    taskDao.insertTask(updatedEntity)
+                }
+            }
+        }
     }
 
     private var recentlyDeletedTask: Task? = null
@@ -128,13 +154,10 @@ class TaskRepositoryImpl(
             for (task in tasks) {
                 if (task.status == TaskStatus.COMPLETED) {
                     completedCount++
+                } else if (TaskRules.isOverdue(task.dueDate, task.hasDueTime, now)) {
+                    overdueCount++
                 } else {
-                    val isOverdue = task.dueDate != null && isTaskOverdue(task.dueDate, task.hasDueTime, now)
-                    if (isOverdue) {
-                        overdueCount++
-                    } else {
-                        pendingCount++
-                    }
+                    pendingCount++
                 }
             }
 
@@ -149,22 +172,12 @@ class TaskRepositoryImpl(
     }
 
     override fun getUpcomingTasks(limit: Int): Flow<List<Task>> {
-        return taskDao.getUpcomingTasks(limit).map { list ->
+        return taskDao.getIncompleteTasksWithDueDate().map { list ->
+            val now = System.currentTimeMillis()
             list.map { it.toDomain() }
+                .filter { !TaskRules.isOverdue(it.dueDate, it.hasDueTime, now) }
+                .sortedBy { TaskRules.getEffectiveDeadlineMillis(it.dueDate!!, it.hasDueTime) }
+                .take(limit)
         }
-    }
-
-    private fun isTaskOverdue(dueDate: Long, hasDueTime: Boolean, currentTime: Long): Boolean {
-        if (!hasDueTime) {
-            val calendar = Calendar.getInstance().apply {
-                timeInMillis = dueDate
-                set(Calendar.HOUR_OF_DAY, 23)
-                set(Calendar.MINUTE, 59)
-                set(Calendar.SECOND, 59)
-                set(Calendar.MILLISECOND, 999)
-            }
-            return currentTime > calendar.timeInMillis
-        }
-        return currentTime > dueDate
     }
 }

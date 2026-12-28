@@ -2,6 +2,7 @@ package com.heruteguhapriyant.tasky.ui.taskform
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,8 +21,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -37,6 +41,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -54,7 +59,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.heruteguhapriyant.tasky.domain.model.Priority
 import com.heruteguhapriyant.tasky.domain.model.TaskStatus
 import com.heruteguhapriyant.tasky.ui.theme.AccentSkyBlue
 import com.heruteguhapriyant.tasky.ui.theme.OnAccentSkyBlue
@@ -74,17 +78,50 @@ fun TaskFormScreen(
     val scrollState = rememberScrollState()
 
     var showCategoryDropdown by remember { mutableStateOf(false) }
-    var showPriorityDropdown by remember { mutableStateOf(false) }
-    var showTypeDropdown by remember { mutableStateOf(false) }
     var showStatusDropdown by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = uiState.hasUnsavedChanges) {
+        viewModel.onBackRequested()
+    }
 
     LaunchedEffect(key1 = true) {
         viewModel.eventFlow.collectLatest { event ->
             when (event) {
                 is TaskFormUiEvent.SaveSuccess -> onNavigateBack()
+                is TaskFormUiEvent.ConfirmDiscard -> onNavigateBack()
                 is TaskFormUiEvent.ShowError -> snackbarHostState.showSnackbar(event.message)
             }
         }
+    }
+
+    if (uiState.showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = viewModel::onDismissDiscardDialog,
+            title = {
+                Text(
+                    text = "Batalkan Perubahan?",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text("Anda memiliki perubahan yang belum disimpan. Yakin ingin keluar dari halaman ini?")
+            },
+            confirmButton = {
+                Button(
+                    onClick = viewModel::onConfirmDiscard,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Keluar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::onDismissDiscardDialog) {
+                    Text("Lanjut Edit")
+                }
+            }
+        )
     }
 
     Scaffold(
@@ -102,7 +139,7 @@ fun TaskFormScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
+                    IconButton(onClick = viewModel::onBackRequested) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back"
@@ -123,7 +160,7 @@ fun TaskFormScreen(
                 .verticalScroll(scrollState),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Task Title Label & Input
+            // Task Title Label & Input (1-100 chars)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "Task Title",
@@ -137,14 +174,24 @@ fun TaskFormScreen(
                     onValueChange = viewModel::onTitleChanged,
                     placeholder = {
                         Text(
-                            text = "e.g belajar kotlin",
+                            text = "e.g. Belajar Kotlin",
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                         )
                     },
                     isError = uiState.titleError != null,
                     supportingText = {
-                        if (uiState.titleError != null) {
-                            Text(text = uiState.titleError!!, color = MaterialTheme.colorScheme.error)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = uiState.titleError ?: "",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            Text(
+                                text = "${uiState.title.length}/100",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     },
                     shape = RoundedCornerShape(12.dp),
@@ -159,7 +206,7 @@ fun TaskFormScreen(
                 )
             }
 
-            // Description Label & Input
+            // Description Label & Input (optional, max 1000 chars)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "Description",
@@ -173,9 +220,20 @@ fun TaskFormScreen(
                     onValueChange = viewModel::onDescriptionChanged,
                     placeholder = {
                         Text(
-                            text = "Tambahkan deskripsi (opsional)....",
+                            text = "Tambahkan deskripsi (opsional)...",
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                         )
+                    },
+                    supportingText = {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            Text(
+                                text = "${uiState.description.length}/1000",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     },
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -186,191 +244,15 @@ fun TaskFormScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(110.dp),
+                        .height(120.dp),
                     maxLines = 4
                 )
             }
 
-            // Row 1: Category & Priority
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Category Picker
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "Category",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
-                    )
-                    Box {
-                        FormSelectPill(
-                            text = "${uiState.selectedCategory?.icon ?: ""} ${uiState.selectedCategory?.name ?: "Pilih"}",
-                            onClick = { showCategoryDropdown = true }
-                        )
-                        DropdownMenu(
-                            expanded = showCategoryDropdown,
-                            onDismissRequest = { showCategoryDropdown = false }
-                        ) {
-                            uiState.availableCategories.forEach { category ->
-                                DropdownMenuItem(
-                                    text = { Text("${category.icon} ${category.name}") },
-                                    onClick = {
-                                        viewModel.onCategorySelected(category)
-                                        showCategoryDropdown = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Priority Picker
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "Priority",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
-                    )
-                    Box {
-                        FormSelectPill(
-                            text = uiState.priority.name.lowercase().replaceFirstChar { it.uppercase() },
-                            onClick = { showPriorityDropdown = true }
-                        )
-                        DropdownMenu(
-                            expanded = showPriorityDropdown,
-                            onDismissRequest = { showPriorityDropdown = false }
-                        ) {
-                            Priority.entries.forEach { prio ->
-                                DropdownMenuItem(
-                                    text = { Text(prio.name.lowercase().replaceFirstChar { it.uppercase() }) },
-                                    onClick = {
-                                        viewModel.onPrioritySelected(prio)
-                                        showPriorityDropdown = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Row 2: Deadline & Type
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Deadline Picker
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "Deadline",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
-                    )
-                    val deadlineLabel = if (uiState.dueDate != null) {
-                        DateTimeUtils.formatFullDateTime(uiState.dueDate, uiState.hasDueTime)
-                    } else {
-                        "Select date & time"
-                    }
-
-                    FormSelectPill(
-                        text = deadlineLabel,
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Default.CalendarToday,
-                                contentDescription = "Calendar",
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        onClick = {
-                            val cal = Calendar.getInstance()
-                            if (uiState.dueDate != null) {
-                                cal.timeInMillis = uiState.dueDate!!
-                            }
-
-                            DatePickerDialog(
-                                context,
-                                { _, year, month, dayOfMonth ->
-                                    cal.set(Calendar.YEAR, year)
-                                    cal.set(Calendar.MONTH, month)
-                                    cal.set(Calendar.DAY_OF_MONTH, dayOfMonth)
-
-                                    TimePickerDialog(
-                                        context,
-                                        { _, hourOfDay, minute ->
-                                            cal.set(Calendar.HOUR_OF_DAY, hourOfDay)
-                                            cal.set(Calendar.MINUTE, minute)
-                                            cal.set(Calendar.SECOND, 0)
-                                            viewModel.onDeadlineSelected(cal.timeInMillis, hasDueTime = true)
-                                        },
-                                        cal.get(Calendar.HOUR_OF_DAY),
-                                        cal.get(Calendar.MINUTE),
-                                        true
-                                    ).show()
-                                },
-                                cal.get(Calendar.YEAR),
-                                cal.get(Calendar.MONTH),
-                                cal.get(Calendar.DAY_OF_MONTH)
-                            ).show()
-                        }
-                    )
-                }
-
-                // Type Picker
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "Type",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
-                    )
-                    Box {
-                        FormSelectPill(
-                            text = uiState.taskType,
-                            onClick = { showTypeDropdown = true }
-                        )
-                        DropdownMenu(
-                            expanded = showTypeDropdown,
-                            onDismissRequest = { showTypeDropdown = false }
-                        ) {
-                            listOf("Task", "Project", "Goal").forEach { type ->
-                                DropdownMenuItem(
-                                    text = { Text(type) },
-                                    onClick = {
-                                        viewModel.onTaskTypeSelected(type)
-                                        showTypeDropdown = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Status Picker
+            // Category Picker (Required)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "Status",
+                    text = "Category",
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
@@ -378,51 +260,239 @@ fun TaskFormScreen(
                 )
                 Box {
                     FormSelectPill(
-                        text = if (uiState.status == TaskStatus.COMPLETED) "Completed" else "To Do",
-                        onClick = { showStatusDropdown = true }
+                        text = "${uiState.selectedCategory?.icon ?: ""} ${uiState.selectedCategory?.name ?: "Pilih Kategori"}",
+                        onClick = { showCategoryDropdown = true }
                     )
                     DropdownMenu(
-                        expanded = showStatusDropdown,
-                        onDismissRequest = { showStatusDropdown = false }
+                        expanded = showCategoryDropdown,
+                        onDismissRequest = { showCategoryDropdown = false }
                     ) {
-                        DropdownMenuItem(
-                            text = { Text("To Do") },
+                        uiState.availableCategories.forEach { category ->
+                            DropdownMenuItem(
+                                text = { Text("${category.icon} ${category.name}") },
+                                onClick = {
+                                    viewModel.onCategorySelected(category)
+                                    showCategoryDropdown = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Deadline Section: Date (optional) + Time (optional, PRD 4.1)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Deadline (Opsional)",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp
+                        )
+                    )
+                    if (uiState.dueDate != null) {
+                        TextButton(onClick = viewModel::onClearDeadline) {
+                            Text(
+                                text = "Hapus Deadline",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Date Picker Pill
+                    Box(modifier = Modifier.weight(1f)) {
+                        val dateLabel = if (uiState.dueDate != null) {
+                            DateTimeUtils.formatDate(uiState.dueDate)
+                        } else {
+                            "Pilih tanggal"
+                        }
+                        FormSelectPill(
+                            text = dateLabel,
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.CalendarToday,
+                                    contentDescription = "Tanggal",
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
                             onClick = {
-                                viewModel.onStatusSelected(TaskStatus.TODO)
-                                showStatusDropdown = false
+                                val cal = Calendar.getInstance()
+                                if (uiState.dueDate != null) {
+                                    cal.timeInMillis = uiState.dueDate!!
+                                }
+                                DatePickerDialog(
+                                    context,
+                                    { _, year, month, dayOfMonth ->
+                                        cal.set(Calendar.YEAR, year)
+                                        cal.set(Calendar.MONTH, month)
+                                        cal.set(Calendar.DAY_OF_MONTH, dayOfMonth)
+                                        if (!uiState.hasDueTime) {
+                                            cal.set(Calendar.HOUR_OF_DAY, 0)
+                                            cal.set(Calendar.MINUTE, 0)
+                                            cal.set(Calendar.SECOND, 0)
+                                            cal.set(Calendar.MILLISECOND, 0)
+                                        }
+                                        viewModel.onDateSelected(
+                                            dateMillis = cal.timeInMillis,
+                                            preserveTime = uiState.hasDueTime
+                                        )
+                                    },
+                                    cal.get(Calendar.YEAR),
+                                    cal.get(Calendar.MONTH),
+                                    cal.get(Calendar.DAY_OF_MONTH)
+                                ).show()
                             }
                         )
-                        DropdownMenuItem(
-                            text = { Text("Completed") },
-                            onClick = {
-                                viewModel.onStatusSelected(TaskStatus.COMPLETED)
-                                showStatusDropdown = false
+                    }
+
+                    // Optional Time Picker Pill (active once a date is chosen)
+                    if (uiState.dueDate != null) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            val timeLabel = if (uiState.hasDueTime) {
+                                DateTimeUtils.formatTime(uiState.dueDate)
+                            } else {
+                                "Tambah jam"
                             }
+                            FormSelectPill(
+                                text = timeLabel,
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.AccessTime,
+                                        contentDescription = "Jam",
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                trailingAction = if (uiState.hasDueTime) {
+                                    {
+                                        IconButton(
+                                            onClick = viewModel::onClearTime,
+                                            modifier = Modifier.size(24.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Close,
+                                                contentDescription = "Hapus jam",
+                                                modifier = Modifier.size(16.dp),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
+                                onClick = {
+                                    val cal = Calendar.getInstance().apply {
+                                        timeInMillis = uiState.dueDate!!
+                                        if (!uiState.hasDueTime) {
+                                            val now = Calendar.getInstance()
+                                            set(Calendar.HOUR_OF_DAY, now.get(Calendar.HOUR_OF_DAY))
+                                            set(Calendar.MINUTE, now.get(Calendar.MINUTE))
+                                        }
+                                    }
+                                    TimePickerDialog(
+                                        context,
+                                        { _, hourOfDay, minute ->
+                                            cal.set(Calendar.HOUR_OF_DAY, hourOfDay)
+                                            cal.set(Calendar.MINUTE, minute)
+                                            cal.set(Calendar.SECOND, 0)
+                                            cal.set(Calendar.MILLISECOND, 0)
+                                            viewModel.onTimeSelected(cal.timeInMillis)
+                                        },
+                                        cal.get(Calendar.HOUR_OF_DAY),
+                                        cal.get(Calendar.MINUTE),
+                                        true
+                                    ).show()
+                                }
+                            )
+                        }
+                    }
+                }
+
+                if (uiState.dueDate != null && !uiState.hasDueTime) {
+                    Text(
+                        text = "Tanpa jam: deadline berlaku sampai 23:59:59 waktu lokal.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // Status Picker (shown in Edit mode or available for user)
+            if (uiState.isEditMode) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Status",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp
                         )
+                    )
+                    Box {
+                        FormSelectPill(
+                            text = if (uiState.status == TaskStatus.COMPLETED) "Completed" else "To Do",
+                            onClick = { showStatusDropdown = true }
+                        )
+                        DropdownMenu(
+                            expanded = showStatusDropdown,
+                            onDismissRequest = { showStatusDropdown = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("To Do") },
+                                onClick = {
+                                    viewModel.onStatusSelected(TaskStatus.TODO)
+                                    showStatusDropdown = false
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Completed") },
+                                onClick = {
+                                    viewModel.onStatusSelected(TaskStatus.COMPLETED)
+                                    showStatusDropdown = false
+                                }
+                            )
+                        }
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Save CTA Button
+            // Save CTA Button (disabled when title is empty per PRD 9)
             Button(
                 onClick = viewModel::saveTask,
+                enabled = uiState.canSave,
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = AccentSkyBlue,
-                    contentColor = OnAccentSkyBlue
+                    contentColor = OnAccentSkyBlue,
+                    disabledContainerColor = AccentSkyBlue.copy(alpha = 0.35f),
+                    disabledContentColor = OnAccentSkyBlue.copy(alpha = 0.5f)
                 ),
                 border = BorderStroke(
                     width = 1.dp,
-                    color = MaterialTheme.colorScheme.outline
+                    color = if (uiState.canSave) {
+                        MaterialTheme.colorScheme.outline
+                    } else {
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                    }
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
             ) {
                 Text(
-                    text = "Save",
+                    text = if (uiState.isEditMode) "Simpan Perubahan" else "Save",
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp
@@ -439,6 +509,7 @@ fun TaskFormScreen(
 private fun FormSelectPill(
     text: String,
     leadingIcon: (@Composable () -> Unit)? = null,
+    trailingAction: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
 ) {
     Surface(
@@ -479,12 +550,16 @@ private fun FormSelectPill(
                     maxLines = 1
                 )
             }
-            Icon(
-                imageVector = Icons.Default.KeyboardArrowDown,
-                contentDescription = "Expand",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
+            if (trailingAction != null) {
+                trailingAction()
+            } else {
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = "Expand",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }

@@ -45,12 +45,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.heruteguhapriyant.tasky.domain.repository.TaskStatusFilter
 import com.heruteguhapriyant.tasky.ui.components.TaskCard
 import com.heruteguhapriyant.tasky.ui.theme.AccentSkyBlue
 import com.heruteguhapriyant.tasky.ui.theme.CategoryPillBg
 import com.heruteguhapriyant.tasky.ui.theme.CategoryPillText
 import com.heruteguhapriyant.tasky.ui.theme.FilterActiveGreen
 import com.heruteguhapriyant.tasky.ui.theme.OnFilterActiveGreen
+import com.heruteguhapriyant.tasky.ui.theme.StatusOverdue
 import kotlinx.coroutines.flow.collectLatest
 
 @Composable
@@ -115,7 +117,7 @@ fun TaskListScreen(
                 onValueChange = viewModel::onSearchQueryChanged,
                 placeholder = {
                     Text(
-                        text = "Search Tasks",
+                        text = "Cari tugas berdasarkan judul...",
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                     )
                 },
@@ -150,37 +152,37 @@ fun TaskListScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Status Filter Chips Row
+            // Status Filter Chips Row (PRD 9: Semua / Pending / Completed / Overdue)
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 item {
                     FilterChipPill(
-                        label = "All",
-                        selected = uiState.selectedFilter == TaskFilterTab.ALL,
-                        onClick = { viewModel.onFilterSelected(TaskFilterTab.ALL) }
+                        label = "Semua",
+                        selected = uiState.selectedFilter == TaskStatusFilter.ALL,
+                        onClick = { viewModel.onFilterSelected(TaskStatusFilter.ALL) }
                     )
                 }
                 item {
                     FilterChipPill(
-                        label = "Today",
-                        selected = uiState.selectedFilter == TaskFilterTab.TODAY,
-                        onClick = { viewModel.onFilterSelected(TaskFilterTab.TODAY) }
-                    )
-                }
-                item {
-                    FilterChipPill(
-                        label = "Upcoming",
-                        selected = uiState.selectedFilter == TaskFilterTab.UPCOMING,
-                        onClick = { viewModel.onFilterSelected(TaskFilterTab.UPCOMING) }
+                        label = "Pending",
+                        selected = uiState.selectedFilter == TaskStatusFilter.PENDING,
+                        onClick = { viewModel.onFilterSelected(TaskStatusFilter.PENDING) }
                     )
                 }
                 item {
                     FilterChipPill(
                         label = "Completed",
-                        selected = uiState.selectedFilter == TaskFilterTab.COMPLETED,
-                        onClick = { viewModel.onFilterSelected(TaskFilterTab.COMPLETED) }
+                        selected = uiState.selectedFilter == TaskStatusFilter.COMPLETED,
+                        onClick = { viewModel.onFilterSelected(TaskStatusFilter.COMPLETED) }
+                    )
+                }
+                item {
+                    FilterChipPill(
+                        label = "Overdue",
+                        selected = uiState.selectedFilter == TaskStatusFilter.OVERDUE,
+                        onClick = { viewModel.onFilterSelected(TaskStatusFilter.OVERDUE) }
                     )
                 }
             }
@@ -253,10 +255,9 @@ fun TaskListScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            val hasNoFilteredTasks = uiState.todayTasks.isEmpty() &&
-                    uiState.upcomingTasks.isEmpty() &&
-                    uiState.otherTasks.isEmpty() &&
-                    uiState.completedTasks.isEmpty()
+            val hasNoFilteredTasks = uiState.overdueTasks.isEmpty() &&
+                uiState.pendingTasks.isEmpty() &&
+                uiState.completedTasks.isEmpty()
 
             if (hasNoFilteredTasks) {
                 Box(
@@ -271,11 +272,7 @@ fun TaskListScreen(
                         modifier = Modifier.padding(horizontal = 24.dp)
                     ) {
                         if (uiState.totalTaskCount == 0) {
-                            // Exact PRD Message for empty task list
-                            Text(
-                                text = "📝",
-                                fontSize = 42.sp
-                            )
+                            Text(text = "📝", fontSize = 42.sp)
                             Text(
                                 text = "Belum ada tugas, yuk buat yang pertama!",
                                 style = MaterialTheme.typography.titleMedium.copy(
@@ -292,11 +289,7 @@ fun TaskListScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         } else {
-                            // Exact PRD Message for empty search/filter result
-                            Text(
-                                text = "🔍",
-                                fontSize = 42.sp
-                            )
+                            Text(text = "🔍", fontSize = 42.sp)
                             Text(
                                 text = "Tidak ada task yang cocok",
                                 style = MaterialTheme.typography.titleMedium.copy(
@@ -307,7 +300,7 @@ fun TaskListScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Coba ubah kata kunci pencarian atau sesuaikan filter kategori Anda.",
+                                text = "Coba ubah kata kunci pencarian atau sesuaikan filter status dan kategori Anda.",
                                 style = MaterialTheme.typography.bodySmall,
                                 textAlign = TextAlign.Center,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -322,12 +315,15 @@ fun TaskListScreen(
                         .weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Today Section
-                    if (uiState.todayTasks.isNotEmpty()) {
-                        item {
-                            SectionHeader(title = "Today")
+                    // Overdue Section
+                    if (uiState.overdueTasks.isNotEmpty()) {
+                        item(key = "header_overdue") {
+                            SectionHeader(
+                                title = "Overdue (${uiState.overdueTasks.size})",
+                                isAlert = true
+                            )
                         }
-                        items(uiState.todayTasks, key = { it.id }) { task ->
+                        items(uiState.overdueTasks, key = { it.id }) { task ->
                             TaskCard(
                                 task = task,
                                 category = uiState.categoriesMap[task.categoryId],
@@ -337,29 +333,15 @@ fun TaskListScreen(
                         }
                     }
 
-                    // Upcoming Section
-                    if (uiState.upcomingTasks.isNotEmpty()) {
-                        item {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            SectionHeader(title = "Upcoming")
+                    // Pending Section
+                    if (uiState.pendingTasks.isNotEmpty()) {
+                        item(key = "header_pending") {
+                            if (uiState.overdueTasks.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                            }
+                            SectionHeader(title = "Pending (${uiState.pendingTasks.size})")
                         }
-                        items(uiState.upcomingTasks, key = { it.id }) { task ->
-                            TaskCard(
-                                task = task,
-                                category = uiState.categoriesMap[task.categoryId],
-                                onToggleCompleted = { viewModel.toggleTaskCompletion(task.id) },
-                                onClick = { onNavigateToTaskDetail(task.id) }
-                            )
-                        }
-                    }
-
-                    // Other Tasks Section (No deadline or other dates)
-                    if (uiState.otherTasks.isNotEmpty()) {
-                        item {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            SectionHeader(title = "Other Tasks")
-                        }
-                        items(uiState.otherTasks, key = { it.id }) { task ->
+                        items(uiState.pendingTasks, key = { it.id }) { task ->
                             TaskCard(
                                 task = task,
                                 category = uiState.categoriesMap[task.categoryId],
@@ -371,9 +353,11 @@ fun TaskListScreen(
 
                     // Completed Section
                     if (uiState.completedTasks.isNotEmpty()) {
-                        item {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            SectionHeader(title = "Completed")
+                        item(key = "header_completed") {
+                            if (uiState.overdueTasks.isNotEmpty() || uiState.pendingTasks.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                            }
+                            SectionHeader(title = "Completed (${uiState.completedTasks.size})")
                         }
                         items(uiState.completedTasks, key = { it.id }) { task ->
                             TaskCard(
@@ -385,7 +369,7 @@ fun TaskListScreen(
                         }
                     }
 
-                    item {
+                    item(key = "footer_spacer") {
                         Spacer(modifier = Modifier.height(80.dp))
                     }
                 }
@@ -395,14 +379,17 @@ fun TaskListScreen(
 }
 
 @Composable
-private fun SectionHeader(title: String) {
+private fun SectionHeader(
+    title: String,
+    isAlert: Boolean = false
+) {
     Text(
         text = title,
         style = MaterialTheme.typography.titleMedium.copy(
             fontWeight = FontWeight.Bold,
             fontSize = 18.sp
         ),
-        color = MaterialTheme.colorScheme.onBackground,
+        color = if (isAlert) StatusOverdue else MaterialTheme.colorScheme.onBackground,
         modifier = Modifier.padding(vertical = 4.dp)
     )
 }

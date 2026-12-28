@@ -13,4 +13,5 @@ interface CategoryRepository {
     suspend fun updateCategory(category: Category): Result<Unit>
     suspend fun deleteCategory(categoryId: Int): Result<Unit>
     fun getCategoryTaskCount(categoryId: Int): Flow<Int>
+    suspend fun ensureDefaultCategoriesSeeded()
 }

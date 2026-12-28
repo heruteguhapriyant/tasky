@@ -7,8 +7,10 @@ import com.heruteguhapriyant.tasky.domain.model.Task
 import com.heruteguhapriyant.tasky.domain.model.TaskStatus
 import com.heruteguhapriyant.tasky.domain.repository.CategoryRepository
 import com.heruteguhapriyant.tasky.domain.repository.TaskRepository
-import com.heruteguhapriyant.tasky.util.DateTimeUtils
+import com.heruteguhapriyant.tasky.domain.repository.TaskStatusFilter
+import com.heruteguhapriyant.tasky.domain.util.TaskRules
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -16,106 +18,82 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-enum class TaskFilterTab {
-    ALL, TODAY, UPCOMING, COMPLETED
-}
-
 data class TaskListUiState(
-    val todayTasks: List<Task> = emptyList(),
-    val upcomingTasks: List<Task> = emptyList(),
-    val otherTasks: List<Task> = emptyList(),
+    val overdueTasks: List<Task> = emptyList(),
+    val pendingTasks: List<Task> = emptyList(),
     val completedTasks: List<Task> = emptyList(),
     val totalTaskCount: Int = 0,
     val categories: List<Category> = emptyList(),
     val categoriesMap: Map<Int, Category> = emptyMap(),
-    val selectedFilter: TaskFilterTab = TaskFilterTab.ALL,
+    val selectedFilter: TaskStatusFilter = TaskStatusFilter.ALL,
     val selectedCategoryId: Int? = null,
     val searchQuery: String = "",
-    val isLoading: Boolean = false,
-    val message: String? = null
+    val isLoading: Boolean = false
 )
 
 sealed class TaskListUiEvent {
     data class ShowSnackbar(val message: String) : TaskListUiEvent()
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TaskListViewModel @Inject constructor(
     private val taskRepository: TaskRepository,
     private val categoryRepository: CategoryRepository
 ) : ViewModel() {
 
-    private val _selectedFilter = MutableStateFlow(TaskFilterTab.ALL)
+    private val _selectedFilter = MutableStateFlow(TaskStatusFilter.ALL)
     private val _selectedCategoryId = MutableStateFlow<Int?>(null)
     private val _searchQuery = MutableStateFlow("")
 
     private val _eventFlow = MutableSharedFlow<TaskListUiEvent>()
     val eventFlow: SharedFlow<TaskListUiEvent> = _eventFlow.asSharedFlow()
 
-    val uiState: StateFlow<TaskListUiState> = combine(
-        taskRepository.getTasks(),
-        categoryRepository.getCategories(),
+    private val filterParams = combine(
         _selectedFilter,
         _selectedCategoryId,
         _searchQuery
-    ) { tasks, categories, filter, categoryId, query ->
+    ) { filter, categoryId, query ->
+        Triple(filter, categoryId, query)
+    }
+
+    private val filteredTasksFlow = filterParams.flatMapLatest { (filter, categoryId, query) ->
+        taskRepository.getTasksByFilter(
+            statusFilter = filter,
+            categoryId = categoryId,
+            searchQuery = query
+        )
+    }
+
+    val uiState: StateFlow<TaskListUiState> = combine(
+        filteredTasksFlow,
+        taskRepository.getTasks(),
+        categoryRepository.getCategories(),
+        filterParams
+    ) { filteredTasks, allTasks, categories, (filter, categoryId, query) ->
         val categoriesMap = categories.associateBy { it.id }
-        val totalCount = tasks.size
+        val now = System.currentTimeMillis()
 
-        // Filter by Search Query
-        val filteredByQuery = if (query.isBlank()) {
-            tasks
-        } else {
-            tasks.filter {
-                it.title.contains(query, ignoreCase = true) ||
-                        (it.description?.contains(query, ignoreCase = true) == true)
-            }
+        val overdue = filteredTasks.filter {
+            it.status != TaskStatus.COMPLETED && TaskRules.isOverdue(it.dueDate, it.hasDueTime, now)
         }
-
-        // Filter by Category
-        val filteredByCategory = if (categoryId == null) {
-            filteredByQuery
-        } else {
-            filteredByQuery.filter { it.categoryId == categoryId }
+        val pending = filteredTasks.filter {
+            it.status != TaskStatus.COMPLETED && !TaskRules.isOverdue(it.dueDate, it.hasDueTime, now)
         }
-
-        // Filter by Tab
-        val filteredByTab = when (filter) {
-            TaskFilterTab.ALL -> filteredByCategory
-            TaskFilterTab.TODAY -> filteredByCategory.filter {
-                it.status == TaskStatus.TODO && DateTimeUtils.isToday(it.dueDate)
-            }
-            TaskFilterTab.UPCOMING -> filteredByCategory.filter {
-                it.status == TaskStatus.TODO && DateTimeUtils.isUpcoming(it.dueDate)
-            }
-            TaskFilterTab.COMPLETED -> filteredByCategory.filter {
-                it.status == TaskStatus.COMPLETED
-            }
-        }
-
-        val today = filteredByTab.filter {
-            it.status == TaskStatus.TODO && DateTimeUtils.isToday(it.dueDate)
-        }
-        val upcoming = filteredByTab.filter {
-            it.status == TaskStatus.TODO && DateTimeUtils.isUpcoming(it.dueDate)
-        }
-        val others = filteredByTab.filter {
-            it.status == TaskStatus.TODO && !DateTimeUtils.isToday(it.dueDate) && !DateTimeUtils.isUpcoming(it.dueDate)
-        }
-        val completed = filteredByTab.filter {
+        val completed = filteredTasks.filter {
             it.status == TaskStatus.COMPLETED
         }
 
         TaskListUiState(
-            todayTasks = today,
-            upcomingTasks = upcoming,
-            otherTasks = others,
+            overdueTasks = overdue,
+            pendingTasks = pending,
             completedTasks = completed,
-            totalTaskCount = totalCount,
+            totalTaskCount = allTasks.size,
             categories = categories,
             categoriesMap = categoriesMap,
             selectedFilter = filter,
@@ -129,7 +107,7 @@ class TaskListViewModel @Inject constructor(
         initialValue = TaskListUiState(isLoading = true)
     )
 
-    fun onFilterSelected(filter: TaskFilterTab) {
+    fun onFilterSelected(filter: TaskStatusFilter) {
         _selectedFilter.value = filter
     }
 

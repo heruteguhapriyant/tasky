@@ -81,8 +81,18 @@ class CategoryRepositoryImpl(
             return Result.failure(IllegalArgumentException("Kategori sistem tidak dapat diubah."))
         }
 
+        val duplicate = categoryDao.getCategoryByName(trimmedName)
+        if (duplicate != null && duplicate.id != category.id) {
+            return Result.failure(IllegalArgumentException("Kategori dengan nama '$trimmedName' sudah ada."))
+        }
+
         return runCatching {
-            categoryDao.updateCategory(category.toEntity().copy(name = trimmedName))
+            categoryDao.updateCategory(
+                existing.copy(
+                    name = trimmedName,
+                    icon = category.icon.ifEmpty { existing.icon }
+                )
+            )
         }
     }
 
@@ -118,5 +128,20 @@ class CategoryRepositoryImpl(
 
     override fun getCategoryTaskCount(categoryId: Int): Flow<Int> {
         return categoryDao.getCategoryTaskCount(categoryId)
+    }
+
+    override suspend fun ensureDefaultCategoriesSeeded() {
+        if (categoryDao.getCategoryCount() == 0) {
+            val now = System.currentTimeMillis()
+            val defaults = com.heruteguhapriyant.tasky.di.DatabaseModule.DEFAULT_CATEGORIES.map { (name, icon, isSystem) ->
+                CategoryEntity(
+                    name = name,
+                    icon = icon,
+                    isSystem = isSystem,
+                    createdAt = now
+                )
+            }
+            categoryDao.insertCategories(defaults)
+        }
     }
 }

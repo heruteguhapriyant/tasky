@@ -105,6 +105,13 @@ class SettingsRepositoryTest {
         assertTrue(onboarding)
         assertEquals(ThemeMode.DARK, theme)
     }
+
+    @Test
+    fun lastUsedCategoryId_defaultsToNullAndPersistsValue() = runBlocking {
+        assertEquals(null, repository.getLastUsedCategoryId().first())
+        repository.setLastUsedCategoryId(4)
+        assertEquals(4, repository.getLastUsedCategoryId().first())
+    }
 }
 
 // ─── Fake DataStore ────────────────────────────────────────────────────────────

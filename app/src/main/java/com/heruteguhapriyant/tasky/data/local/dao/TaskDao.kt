@@ -74,7 +74,6 @@ interface TaskDao {
         SELECT * FROM tasks
         WHERE status != 'COMPLETED' AND dueDate IS NOT NULL
         ORDER BY dueDate ASC
-        LIMIT :limit
     """)
-    fun getUpcomingTasks(limit: Int): Flow<List<TaskEntity>>
+    fun getIncompleteTasksWithDueDate(): Flow<List<TaskEntity>>
 }

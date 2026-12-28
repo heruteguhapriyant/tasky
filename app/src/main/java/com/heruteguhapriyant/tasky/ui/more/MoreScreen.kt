@@ -76,7 +76,7 @@ fun MoreScreen(
                 icon = Icons.Default.Info,
                 title = "Tentang Tasky",
                 subtitle = "Versi 1.0.0 (Offline-First)",
-                onClick = {}
+                onClick = onNavigateToSettings
             )
         }
     }

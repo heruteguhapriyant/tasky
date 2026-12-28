@@ -1,8 +1,10 @@
 package com.heruteguhapriyant.tasky.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import com.heruteguhapriyant.tasky.domain.model.Category
 import com.heruteguhapriyant.tasky.domain.model.Task
 import com.heruteguhapriyant.tasky.domain.model.TaskStatus
+import com.heruteguhapriyant.tasky.ui.theme.PriorityHighBg
 import com.heruteguhapriyant.tasky.ui.theme.StatusOverdue
 import com.heruteguhapriyant.tasky.util.DateTimeUtils
 
@@ -55,7 +58,11 @@ fun TaskCard(
         ),
         border = BorderStroke(
             width = 1.dp,
-            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+            color = if (isOverdue) {
+                StatusOverdue.copy(alpha = 0.6f)
+            } else {
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+            }
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
@@ -109,30 +116,59 @@ fun TaskCard(
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            // Time & Priority Pill
+            // Deadline & Overdue Indicator (Priority UI deferred to V2 per PRD 4.4)
             Column(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.Center
             ) {
-                val dueTimeText = if (task.dueDate != null) {
-                    if (task.hasDueTime) DateTimeUtils.formatTime(task.dueDate) else DateTimeUtils.formatDate(task.dueDate)
+                val dueText = if (task.dueDate != null) {
+                    if (task.hasDueTime) {
+                        if (DateTimeUtils.isToday(task.dueDate)) {
+                            "Hari ini, ${DateTimeUtils.formatTime(task.dueDate)}"
+                        } else {
+                            DateTimeUtils.formatFullDateTime(task.dueDate, hasDueTime = true)
+                        }
+                    } else {
+                        if (DateTimeUtils.isToday(task.dueDate)) {
+                            "Hari ini"
+                        } else {
+                            DateTimeUtils.formatDate(task.dueDate)
+                        }
+                    }
                 } else {
                     ""
                 }
 
-                if (dueTimeText.isNotBlank()) {
+                if (dueText.isNotBlank()) {
                     Text(
-                        text = dueTimeText,
+                        text = dueText,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = FontWeight.Medium,
                             fontSize = 11.sp
                         ),
                         color = if (isOverdue) StatusOverdue else MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
                 }
 
-                PriorityPill(priority = task.priority)
+                if (isOverdue) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(PriorityHighBg)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Overdue",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = StatusOverdue
+                        )
+                    }
+                }
             }
         }
     }
