@@ -381,4 +381,19 @@ class FakeTaskDao : TaskDao {
                 .sortedBy { it.dueDate }
         )
     }
+
+    override fun getTasksByProjectId(projectId: Int): Flow<List<TaskEntity>> {
+        return flowOf(tasks.filter { it.projectId == projectId })
+    }
+
+    override fun getTasksByGoalId(goalId: Int): Flow<List<TaskEntity>> {
+        return flowOf(tasks.filter { it.goalId == goalId })
+    }
+
+    override fun getTasksByDueDateRange(startMillis: Long, endMillis: Long): Flow<List<TaskEntity>> {
+        return flowOf(
+            tasks.filter { it.dueDate != null && it.dueDate in startMillis..endMillis }
+                .sortedBy { it.dueDate }
+        )
+    }
 }

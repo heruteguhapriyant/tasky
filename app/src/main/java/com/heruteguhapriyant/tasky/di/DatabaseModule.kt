@@ -6,7 +6,12 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.heruteguhapriyant.tasky.data.local.TaskyDatabase
 import com.heruteguhapriyant.tasky.data.local.dao.CategoryDao
+import com.heruteguhapriyant.tasky.data.local.dao.GoalDao
+import com.heruteguhapriyant.tasky.data.local.dao.ProjectDao
+import com.heruteguhapriyant.tasky.data.local.dao.RecurringTaskDao
+import com.heruteguhapriyant.tasky.data.local.dao.ReminderDao
 import com.heruteguhapriyant.tasky.data.local.dao.TaskDao
+import com.heruteguhapriyant.tasky.data.local.migration.DatabaseMigrations
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -37,18 +42,21 @@ object DatabaseModule {
             context,
             TaskyDatabase::class.java,
             "tasky.db"
-        ).addCallback(object : RoomDatabase.Callback() {
-            override fun onCreate(db: SupportSQLiteDatabase) {
-                super.onCreate(db)
-                val now = System.currentTimeMillis()
-                DEFAULT_CATEGORIES.forEach { (name, icon, isSystem) ->
-                    db.execSQL(
-                        "INSERT OR IGNORE INTO categories (name, icon, isSystem, createdAt) VALUES (?, ?, ?, ?)",
-                        arrayOf<Any>(name, icon, if (isSystem) 1 else 0, now)
-                    )
+        )
+            .addMigrations(DatabaseMigrations.MIGRATION_1_2)
+            .addCallback(object : RoomDatabase.Callback() {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    super.onCreate(db)
+                    val now = System.currentTimeMillis()
+                    DEFAULT_CATEGORIES.forEach { (name, icon, isSystem) ->
+                        db.execSQL(
+                            "INSERT OR IGNORE INTO categories (name, icon, isSystem, createdAt) VALUES (?, ?, ?, ?)",
+                            arrayOf<Any>(name, icon, if (isSystem) 1 else 0, now)
+                        )
+                    }
                 }
-            }
-        }).build()
+            })
+            .build()
     }
 
     @Provides
@@ -56,4 +64,16 @@ object DatabaseModule {
 
     @Provides
     fun provideTaskDao(database: TaskyDatabase): TaskDao = database.taskDao()
+
+    @Provides
+    fun provideGoalDao(database: TaskyDatabase): GoalDao = database.goalDao()
+
+    @Provides
+    fun provideProjectDao(database: TaskyDatabase): ProjectDao = database.projectDao()
+
+    @Provides
+    fun provideReminderDao(database: TaskyDatabase): ReminderDao = database.reminderDao()
+
+    @Provides
+    fun provideRecurringTaskDao(database: TaskyDatabase): RecurringTaskDao = database.recurringTaskDao()
 }
