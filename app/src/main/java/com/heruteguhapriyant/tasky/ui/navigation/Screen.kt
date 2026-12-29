@@ -23,6 +23,13 @@ sealed class Screen(val route: String) {
         fun createRoute(taskId: Int) = "task_detail/$taskId"
     }
     data object CategoryManagement : Screen("category_management")
+    data object Productivity : Screen("productivity")
+    data object GoalDetail : Screen("goal_detail/{goalId}") {
+        fun createRoute(goalId: Int) = "goal_detail/$goalId"
+    }
+    data object ProjectDetail : Screen("project_detail/{projectId}") {
+        fun createRoute(projectId: Int) = "project_detail/$projectId"
+    }
     data object Reminders : Screen("reminders")
     data object Settings : Screen("settings")
 }

@@ -87,6 +87,8 @@ fun TaskFormScreen(
     val scrollState = rememberScrollState()
 
     var showCategoryDropdown by remember { mutableStateOf(false) }
+    var showProjectDropdown by remember { mutableStateOf(false) }
+    var showGoalDropdown by remember { mutableStateOf(false) }
     var showStatusDropdown by remember { mutableStateOf(false) }
     var showRecurrenceDropdown by remember { mutableStateOf(false) }
 
@@ -285,6 +287,98 @@ fun TaskFormScreen(
                                     showCategoryDropdown = false
                                 }
                             )
+                        }
+                    }
+                }
+            }
+
+            // Project & Goal Optional Pickers (V2-M4)
+            if (uiState.availableProjects.isNotEmpty() || uiState.availableGoals.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (uiState.availableProjects.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Project (Opsional)",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+                            )
+                            Box {
+                                FormSelectPill(
+                                    text = uiState.selectedProject?.name ?: "Tanpa Project",
+                                    onClick = { showProjectDropdown = true }
+                                )
+                                DropdownMenu(
+                                    expanded = showProjectDropdown,
+                                    onDismissRequest = { showProjectDropdown = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Tanpa Project") },
+                                        onClick = {
+                                            viewModel.onProjectSelected(null)
+                                            showProjectDropdown = false
+                                        }
+                                    )
+                                    uiState.availableProjects.forEach { proj ->
+                                        DropdownMenuItem(
+                                            text = { Text(proj.name) },
+                                            onClick = {
+                                                viewModel.onProjectSelected(proj)
+                                                showProjectDropdown = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (uiState.availableGoals.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Goal (Opsional)",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+                            )
+                            Box {
+                                FormSelectPill(
+                                    text = uiState.selectedGoal?.title ?: "Tanpa Goal",
+                                    onClick = { showGoalDropdown = true }
+                                )
+                                DropdownMenu(
+                                    expanded = showGoalDropdown,
+                                    onDismissRequest = { showGoalDropdown = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Tanpa Goal") },
+                                        onClick = {
+                                            viewModel.onGoalSelected(null)
+                                            showGoalDropdown = false
+                                        }
+                                    )
+                                    uiState.availableGoals.forEach { goal ->
+                                        DropdownMenuItem(
+                                            text = { Text(goal.title) },
+                                            onClick = {
+                                                viewModel.onGoalSelected(goal)
+                                                showGoalDropdown = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }

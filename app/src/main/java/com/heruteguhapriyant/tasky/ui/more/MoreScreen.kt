@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.TrackChanges
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoreScreen(
+    onNavigateToProductivity: () -> Unit = {},
     onNavigateToCategories: () -> Unit = {},
     onNavigateToReminders: () -> Unit = {},
     onNavigateToSettings: () -> Unit = {}
@@ -56,6 +58,15 @@ fun MoreScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
+            MoreMenuItem(
+                icon = Icons.Default.TrackChanges,
+                title = "Productivity",
+                subtitle = "Goals, Project, dan Calendar",
+                onClick = onNavigateToProductivity
+            )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+
             MoreMenuItem(
                 icon = Icons.Default.Category,
                 title = "Kelola Kategori",

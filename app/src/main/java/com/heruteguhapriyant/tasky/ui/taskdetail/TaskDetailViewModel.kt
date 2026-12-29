@@ -4,9 +4,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.heruteguhapriyant.tasky.domain.model.Category
+import com.heruteguhapriyant.tasky.domain.model.Goal
+import com.heruteguhapriyant.tasky.domain.model.Project
 import com.heruteguhapriyant.tasky.domain.model.RecurringTask
 import com.heruteguhapriyant.tasky.domain.model.Task
 import com.heruteguhapriyant.tasky.domain.repository.CategoryRepository
+import com.heruteguhapriyant.tasky.domain.repository.GoalRepository
+import com.heruteguhapriyant.tasky.domain.repository.ProjectRepository
 import com.heruteguhapriyant.tasky.domain.repository.RecurringTaskRepository
 import com.heruteguhapriyant.tasky.domain.repository.TaskRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,6 +28,8 @@ import javax.inject.Inject
 data class TaskDetailUiState(
     val task: Task? = null,
     val category: Category? = null,
+    val project: Project? = null,
+    val goal: Goal? = null,
     val recurringTask: RecurringTask? = null,
     val isLoading: Boolean = true,
     val showDeleteDialog: Boolean = false
@@ -38,6 +44,8 @@ sealed class TaskDetailUiEvent {
 class TaskDetailViewModel @Inject constructor(
     private val taskRepository: TaskRepository,
     private val categoryRepository: CategoryRepository,
+    private val projectRepository: ProjectRepository,
+    private val goalRepository: GoalRepository,
     private val recurringTaskRepository: RecurringTaskRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
@@ -64,16 +72,22 @@ class TaskDetailViewModel @Inject constructor(
             }.collect { (task, recurring) ->
                 if (task != null) {
                     val category = categoryRepository.getCategoryById(task.categoryId)
+                    val project = task.projectId?.let { projectRepository.getProjectByIdDirect(it) }
+                    val goal = task.goalId?.let { goalRepository.getGoalByIdDirect(it) }
                     _uiState.update {
                         it.copy(
                             task = task,
                             category = category,
+                            project = project,
+                            goal = goal,
                             recurringTask = recurring?.takeIf { r -> r.isActive },
                             isLoading = false
                         )
                     }
                 } else {
-                    _uiState.update { it.copy(task = null, recurringTask = null, isLoading = false) }
+                    _uiState.update {
+                        it.copy(task = null, project = null, goal = null, recurringTask = null, isLoading = false)
+                    }
                 }
             }
         }

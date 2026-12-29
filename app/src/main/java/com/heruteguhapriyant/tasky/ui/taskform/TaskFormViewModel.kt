@@ -4,12 +4,16 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.heruteguhapriyant.tasky.domain.model.Category
+import com.heruteguhapriyant.tasky.domain.model.Goal
 import com.heruteguhapriyant.tasky.domain.model.Priority
+import com.heruteguhapriyant.tasky.domain.model.Project
 import com.heruteguhapriyant.tasky.domain.model.RecurrenceFrequency
 import com.heruteguhapriyant.tasky.domain.model.RecurringTask
 import com.heruteguhapriyant.tasky.domain.model.Task
 import com.heruteguhapriyant.tasky.domain.model.TaskStatus
 import com.heruteguhapriyant.tasky.domain.repository.CategoryRepository
+import com.heruteguhapriyant.tasky.domain.repository.GoalRepository
+import com.heruteguhapriyant.tasky.domain.repository.ProjectRepository
 import com.heruteguhapriyant.tasky.domain.repository.RecurringTaskRepository
 import com.heruteguhapriyant.tasky.domain.repository.SettingsRepository
 import com.heruteguhapriyant.tasky.domain.repository.TaskRepository
@@ -29,6 +33,8 @@ private data class FormSnapshot(
     val title: String,
     val description: String,
     val categoryId: Int?,
+    val projectId: Int?,
+    val goalId: Int?,
     val priority: Priority,
     val dueDate: Long?,
     val hasDueTime: Boolean,
@@ -43,6 +49,10 @@ data class TaskFormUiState(
     val description: String = "",
     val selectedCategory: Category? = null,
     val availableCategories: List<Category> = emptyList(),
+    val selectedProject: Project? = null,
+    val availableProjects: List<Project> = emptyList(),
+    val selectedGoal: Goal? = null,
+    val availableGoals: List<Goal> = emptyList(),
     val priority: Priority = Priority.MEDIUM,
     val dueDate: Long? = null,
     val hasDueTime: Boolean = false,
@@ -72,6 +82,8 @@ sealed class TaskFormUiEvent {
 class TaskFormViewModel @Inject constructor(
     private val taskRepository: TaskRepository,
     private val categoryRepository: CategoryRepository,
+    private val projectRepository: ProjectRepository,
+    private val goalRepository: GoalRepository,
     private val settingsRepository: SettingsRepository,
     private val recurringTaskRepository: RecurringTaskRepository,
     savedStateHandle: SavedStateHandle
@@ -98,6 +110,8 @@ class TaskFormViewModel @Inject constructor(
         viewModelScope.launch {
             categoryRepository.ensureDefaultCategoriesSeeded()
             val categories = categoryRepository.getCategories().firstOrNull() ?: emptyList()
+            val projects = projectRepository.getProjects().firstOrNull() ?: emptyList()
+            val goals = goalRepository.getGoals().firstOrNull() ?: emptyList()
             val systemCategory = categories.firstOrNull { it.isSystem } ?: categories.firstOrNull()
 
             if (taskId != null) {
@@ -106,12 +120,16 @@ class TaskFormViewModel @Inject constructor(
                 if (loadedTask != null) {
                     val matchingCategory = categories.firstOrNull { it.id == loadedTask.categoryId }
                         ?: systemCategory
+                    val matchingProject = projects.firstOrNull { it.id == loadedTask.projectId }
+                    val matchingGoal = goals.firstOrNull { it.id == loadedTask.goalId }
                     val existingRecurrence = recurringTaskRepository.getByTaskIdDirect(loadedTask.id)
                         ?.takeIf { it.isActive }
                     val snapshot = FormSnapshot(
                         title = loadedTask.title,
                         description = loadedTask.description ?: "",
                         categoryId = matchingCategory?.id,
+                        projectId = matchingProject?.id,
+                        goalId = matchingGoal?.id,
                         priority = loadedTask.priority,
                         dueDate = loadedTask.dueDate,
                         hasDueTime = loadedTask.hasDueTime,
@@ -122,9 +140,13 @@ class TaskFormViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             availableCategories = categories,
+                            availableProjects = projects,
+                            availableGoals = goals,
                             title = snapshot.title,
                             description = snapshot.description,
                             selectedCategory = matchingCategory,
+                            selectedProject = matchingProject,
+                            selectedGoal = matchingGoal,
                             priority = snapshot.priority,
                             dueDate = snapshot.dueDate,
                             hasDueTime = snapshot.hasDueTime,
@@ -146,6 +168,8 @@ class TaskFormViewModel @Inject constructor(
                 title = "",
                 description = "",
                 categoryId = defaultCategory?.id,
+                projectId = null,
+                goalId = null,
                 priority = Priority.MEDIUM,
                 dueDate = null,
                 hasDueTime = false,
@@ -156,6 +180,8 @@ class TaskFormViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     availableCategories = categories,
+                    availableProjects = projects,
+                    availableGoals = goals,
                     selectedCategory = defaultCategory,
                     isLoading = false,
                     hasUnsavedChanges = false
@@ -174,6 +200,8 @@ class TaskFormViewModel @Inject constructor(
                 next.title != baseline.title ||
                     next.description != baseline.description ||
                     next.selectedCategory?.id != baseline.categoryId ||
+                    next.selectedProject?.id != baseline.projectId ||
+                    next.selectedGoal?.id != baseline.goalId ||
                     next.priority != baseline.priority ||
                     next.dueDate != baseline.dueDate ||
                     next.hasDueTime != baseline.hasDueTime ||
@@ -201,6 +229,14 @@ class TaskFormViewModel @Inject constructor(
 
     fun onCategorySelected(category: Category) {
         updateState { it.copy(selectedCategory = category) }
+    }
+
+    fun onProjectSelected(project: Project?) {
+        updateState { it.copy(selectedProject = project) }
+    }
+
+    fun onGoalSelected(goal: Goal?) {
+        updateState { it.copy(selectedGoal = goal) }
     }
 
     fun onPrioritySelected(priority: Priority) {
@@ -289,6 +325,8 @@ class TaskFormViewModel @Inject constructor(
             title = trimmedTitle,
             description = currentState.description.trim().ifEmpty { null },
             categoryId = category.id,
+            projectId = currentState.selectedProject?.id,
+            goalId = currentState.selectedGoal?.id,
             status = currentState.status,
             priority = currentState.priority,
             dueDate = currentState.dueDate,

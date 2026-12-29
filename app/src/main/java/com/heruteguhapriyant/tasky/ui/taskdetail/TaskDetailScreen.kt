@@ -21,10 +21,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.TrackChanges
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -261,6 +263,22 @@ fun TaskDetailScreen(
                         title = "Category",
                         subtitle = "${category?.icon ?: "📁"} ${category?.name ?: "Other"}"
                     )
+
+                    if (uiState.project != null) {
+                        InfoRowCard(
+                            icon = Icons.Default.Description,
+                            title = "Project",
+                            subtitle = uiState.project!!.name
+                        )
+                    }
+
+                    if (uiState.goal != null) {
+                        InfoRowCard(
+                            icon = Icons.Default.TrackChanges,
+                            title = "Goal",
+                            subtitle = uiState.goal!!.title
+                        )
+                    }
 
                     if (uiState.recurringTask != null) {
                         InfoRowCard(
