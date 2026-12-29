@@ -21,6 +21,7 @@ import com.heruteguhapriyant.tasky.ui.category.CategoryManagementScreen
 import com.heruteguhapriyant.tasky.ui.dashboard.DashboardScreen
 import com.heruteguhapriyant.tasky.ui.more.MoreScreen
 import com.heruteguhapriyant.tasky.ui.onboarding.OnboardingScreen
+import com.heruteguhapriyant.tasky.ui.productivity.CalendarTabContent
 import com.heruteguhapriyant.tasky.ui.productivity.GoalDetailScreen
 import com.heruteguhapriyant.tasky.ui.productivity.ProductivityScreen
 import com.heruteguhapriyant.tasky.ui.productivity.ProjectDetailScreen
@@ -191,6 +192,13 @@ fun TaskyApp(
                     },
                     onNavigateToProjectDetail = { projectId ->
                         navController.navigate(Screen.ProjectDetail.createRoute(projectId))
+                    },
+                    calendarTabContent = {
+                        CalendarTabContent(
+                            onNavigateToTaskDetail = { taskId ->
+                                navController.navigate(Screen.TaskDetail.createRoute(taskId))
+                            }
+                        )
                     }
                 )
             }

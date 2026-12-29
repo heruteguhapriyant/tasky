@@ -304,6 +304,19 @@ class TaskRepositoryTest {
         assertEquals(1, results.size)
         assertEquals("Dengan DueDate", results[0].title)
     }
+
+    @Test
+    fun getTasksByDueDateRange_returnsOnlyTasksWithinRangeSorted() = runBlocking {
+        fakeTaskDao.tasks.add(TaskEntity(id = 1, title = "Before", categoryId = 1, dueDate = 900L))
+        fakeTaskDao.tasks.add(TaskEntity(id = 2, title = "InRange Late", categoryId = 1, dueDate = 1800L))
+        fakeTaskDao.tasks.add(TaskEntity(id = 3, title = "InRange Early", categoryId = 1, dueDate = 1200L))
+        fakeTaskDao.tasks.add(TaskEntity(id = 4, title = "After", categoryId = 1, dueDate = 2500L))
+        fakeTaskDao.tasks.add(TaskEntity(id = 5, title = "NoDue", categoryId = 1, dueDate = null))
+
+        val results = repository.getTasksByDueDateRange(1000L, 2000L).first()
+
+        assertEquals(listOf("InRange Early", "InRange Late"), results.map { it.title })
+    }
 }
 
 class FakeTaskDao : TaskDao {

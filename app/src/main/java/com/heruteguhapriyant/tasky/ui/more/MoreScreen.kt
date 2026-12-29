@@ -97,7 +97,7 @@ fun MoreScreen(
             MoreMenuItem(
                 icon = Icons.Default.Info,
                 title = "Tentang Tasky",
-                subtitle = "Versi 1.0.0 (Offline-First)",
+                subtitle = "Versi 2.0.0 (Offline-First)",
                 onClick = onNavigateToSettings
             )
         }

@@ -4,7 +4,7 @@ Aplikasi Android **offline-first** untuk mengelola tugas, target, dan produktivi
 
 Tasky dimulai sebagai To-Do List yang benar-benar usable, lalu bertahap berkembang menjadi personal productivity management system: kategori, deadline, prioritas, goal/project, reminder, hingga statistik dan insight produktivitas.
 
-> **Status:** 🚧 V1 (MVP) dalam pengembangan
+> **Status:** ✅ V1 (Core) & V2 (Productivity) selesai diimplementasikan
 
 ---
 
@@ -175,7 +175,7 @@ Ringkasan; versi lengkap ada di [`docs/PRD.md`](docs/PRD.md) bagian 4.
 | V2-M4 | Layar Productivity: manajemen Goals & Project, relasi ke task, dan progress otomatis |
 | V2-M5 | Tab Calendar di Productivity (kalender bulanan + daftar task per tanggal) dan polish V2 |
 
----
+--- 
 
 ## Lisensi
 
