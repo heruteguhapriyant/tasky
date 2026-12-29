@@ -317,7 +317,14 @@ class FakeTaskDao : TaskDao {
     override suspend fun getTaskByIdDirect(id: Int): TaskEntity? = tasks.find { it.id == id }
 
     override suspend fun insertTask(task: TaskEntity): Long {
-        val id = if (task.id == 0) idCounter++ else task.id
+        val id = if (task.id == 0) {
+            val nextId = maxOf(idCounter, (tasks.maxOfOrNull { it.id } ?: 0) + 1)
+            idCounter = nextId + 1
+            nextId
+        } else {
+            if (task.id >= idCounter) idCounter = task.id + 1
+            task.id
+        }
         val newEntity = task.copy(id = id)
         tasks.removeAll { it.id == id }
         tasks.add(newEntity)

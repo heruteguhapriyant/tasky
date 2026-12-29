@@ -1,5 +1,6 @@
 package com.heruteguhapriyant.tasky.data.repository
 
+import com.heruteguhapriyant.tasky.data.local.dao.RecurringTaskDao
 import com.heruteguhapriyant.tasky.data.local.dao.TaskDao
 import com.heruteguhapriyant.tasky.data.mapper.toDomain
 import com.heruteguhapriyant.tasky.data.mapper.toEntity
@@ -10,12 +11,14 @@ import com.heruteguhapriyant.tasky.domain.model.TaskStatus
 import com.heruteguhapriyant.tasky.domain.repository.TaskRepository
 import com.heruteguhapriyant.tasky.domain.repository.TaskSortOption
 import com.heruteguhapriyant.tasky.domain.repository.TaskStatusFilter
+import com.heruteguhapriyant.tasky.domain.util.RecurrenceCalculator
 import com.heruteguhapriyant.tasky.domain.util.TaskRules
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class TaskRepositoryImpl(
-    private val taskDao: TaskDao
+    private val taskDao: TaskDao,
+    private val recurringTaskDao: RecurringTaskDao? = null
 ) : TaskRepository {
 
     override fun getTasks(
@@ -164,14 +167,52 @@ class TaskRepositoryImpl(
 
         val isCompleted = existing.status == TaskStatus.COMPLETED
         val newStatus = if (isCompleted) TaskStatus.TODO else TaskStatus.COMPLETED
-        val completedAt = if (isCompleted) null else System.currentTimeMillis()
+        val now = System.currentTimeMillis()
+        val completedAt = if (isCompleted) null else now
 
         val updated = existing.copy(
             status = newStatus,
             completedAt = completedAt,
-            updatedAt = System.currentTimeMillis()
+            updatedAt = now
         )
-        return runCatching { taskDao.updateTask(updated) }
+        return runCatching {
+            taskDao.updateTask(updated)
+
+            // V2-M3: If completing an active recurring task, generate the next occurrence
+            if (!isCompleted && recurringTaskDao != null) {
+                val rule = recurringTaskDao.getByTaskIdDirect(existing.id)
+                if (rule != null && rule.isActive) {
+                    val nextDueDate = RecurrenceCalculator.computeNextDueDateMillis(
+                        currentDueDateMillis = existing.dueDate,
+                        frequency = rule.frequency,
+                        interval = rule.interval,
+                        daysOfWeek = rule.daysOfWeek,
+                        endDateMillis = rule.endDate,
+                        nowMillis = now
+                    )
+                    if (nextDueDate != null) {
+                        val nextTaskId = taskDao.insertTask(
+                            existing.copy(
+                                id = 0,
+                                status = TaskStatus.TODO,
+                                dueDate = nextDueDate,
+                                createdAt = now,
+                                updatedAt = now,
+                                completedAt = null
+                            )
+                        ).toInt()
+                        // Move recurrence rule to follow the newly scheduled occurrence
+                        recurringTaskDao.updateRecurringTask(
+                            rule.copy(taskId = nextTaskId, updatedAt = now)
+                        )
+                    } else {
+                        recurringTaskDao.updateRecurringTask(
+                            rule.copy(isActive = false, updatedAt = now)
+                        )
+                    }
+                }
+            }
+        }
     }
 
     override fun getDashboardSummary(): Flow<DashboardSummary> {
