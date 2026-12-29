@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Clipboard outline + 3 check rows in monochrome for Android 13+ themed icons -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M43,31 H37 A6,6 0 0,0 31,37 V75 A6,6 0 0,0 37,81 H71 A6,6 0 0,0 77,75 V37 A6,6 0 0,0 71,31 H65"
+        android:strokeColor="#000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.2" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M45,26 H63 A3,3 0 0,1 66,29 V32 A2.5,2.5 0 0,1 63.5,34.5 H44.5 A2.5,2.5 0 0,1 42,32 V29 A3,3 0 0,1 45,26 Z"
+        android:strokeColor="#000000"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.6" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M39,46 L42,49 L47,43.5 M52,46.5 H68 M39,58 L42,61 L47,55.5 M52,58.5 H68 M39,70 L42,73 L47,67.5 M52,70.5 H64"
+        android:strokeColor="#000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.2" />
+</vector>

@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.heruteguhapriyant.tasky.MainActivity
+import com.heruteguhapriyant.tasky.R
 import com.heruteguhapriyant.tasky.TaskyApplication
 import com.heruteguhapriyant.tasky.domain.model.Reminder
 import com.heruteguhapriyant.tasky.domain.model.RepeatType
@@ -106,7 +107,7 @@ class ReminderWorker(
             applicationContext,
             TaskyApplication.REMINDER_CHANNEL_ID
         )
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setSmallIcon(R.drawable.ic_notification_tasky)
             .setContentTitle(title)
             .setContentText("Pengingat Tasky • $subtitle")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
