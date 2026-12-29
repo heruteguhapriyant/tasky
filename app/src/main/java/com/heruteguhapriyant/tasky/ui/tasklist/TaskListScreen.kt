@@ -18,9 +18,13 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,7 +39,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.heruteguhapriyant.tasky.domain.model.Priority
+import com.heruteguhapriyant.tasky.domain.repository.TaskSortOption
 import com.heruteguhapriyant.tasky.domain.repository.TaskStatusFilter
 import com.heruteguhapriyant.tasky.ui.components.TaskCard
 import com.heruteguhapriyant.tasky.ui.theme.AccentSkyBlue
@@ -52,6 +60,12 @@ import com.heruteguhapriyant.tasky.ui.theme.CategoryPillBg
 import com.heruteguhapriyant.tasky.ui.theme.CategoryPillText
 import com.heruteguhapriyant.tasky.ui.theme.FilterActiveGreen
 import com.heruteguhapriyant.tasky.ui.theme.OnFilterActiveGreen
+import com.heruteguhapriyant.tasky.ui.theme.PriorityHighBg
+import com.heruteguhapriyant.tasky.ui.theme.PriorityHighText
+import com.heruteguhapriyant.tasky.ui.theme.PriorityLowBg
+import com.heruteguhapriyant.tasky.ui.theme.PriorityLowText
+import com.heruteguhapriyant.tasky.ui.theme.PriorityMediumBg
+import com.heruteguhapriyant.tasky.ui.theme.PriorityMediumText
 import com.heruteguhapriyant.tasky.ui.theme.StatusOverdue
 import kotlinx.coroutines.flow.collectLatest
 
@@ -63,6 +77,7 @@ fun TaskListScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    var showSortMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(key1 = true) {
         viewModel.eventFlow.collectLatest { event ->
@@ -99,15 +114,86 @@ fun TaskListScreen(
         ) {
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Screen Title
-            Text(
-                text = "Tasks",
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 28.sp
-                ),
-                color = MaterialTheme.colorScheme.onBackground
-            )
+            // Screen Title + Sort Menu Button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Tasks",
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 28.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+
+                Box {
+                    val sortLabel = when (uiState.selectedSortOption) {
+                        TaskSortOption.NEWEST -> "Terbaru"
+                        TaskSortOption.PRIORITY_HIGH_FIRST -> "Prioritas"
+                        TaskSortOption.DEADLINE_SOONEST -> "Deadline"
+                    }
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { showSortMenu = true },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Sort,
+                                contentDescription = "Urutkan",
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = sortLabel,
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+
+                    DropdownMenu(
+                        expanded = showSortMenu,
+                        onDismissRequest = { showSortMenu = false }
+                    ) {
+                        val options = listOf(
+                            TaskSortOption.NEWEST to "Terbaru",
+                            TaskSortOption.PRIORITY_HIGH_FIRST to "Prioritas Tertinggi",
+                            TaskSortOption.DEADLINE_SOONEST to "Deadline Terdekat"
+                        )
+                        options.forEach { (option, title) ->
+                            DropdownMenuItem(
+                                text = { Text(title) },
+                                trailingIcon = if (uiState.selectedSortOption == option) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                                onClick = {
+                                    viewModel.onSortOptionSelected(option)
+                                    showSortMenu = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -184,6 +270,69 @@ fun TaskListScreen(
                         selected = uiState.selectedFilter == TaskStatusFilter.OVERDUE,
                         onClick = { viewModel.onFilterSelected(TaskStatusFilter.OVERDUE) }
                     )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Priority Filter Chips Row (V2-M1)
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                item {
+                    val isAllPriority = uiState.selectedPriority == null
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { viewModel.onPriorityFilterSelected(null) },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isAllPriority) AccentSkyBlue.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (isAllPriority) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                        )
+                    ) {
+                        Text(
+                            text = "Semua Prioritas",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (isAllPriority) FontWeight.Bold else FontWeight.Normal,
+                                fontSize = 11.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+
+                items(listOf(Priority.HIGH, Priority.MEDIUM, Priority.LOW)) { prio ->
+                    val isSelected = uiState.selectedPriority == prio
+                    val (bgColor, textColor, label) = when (prio) {
+                        Priority.HIGH -> Triple(PriorityHighBg, PriorityHighText, "High")
+                        Priority.MEDIUM -> Triple(PriorityMediumBg, PriorityMediumText, "Medium")
+                        Priority.LOW -> Triple(PriorityLowBg, PriorityLowText, "Low")
+                    }
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { viewModel.onPriorityFilterSelected(prio) },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isSelected) bgColor else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (isSelected) textColor else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                        )
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                fontSize = 11.sp
+                            ),
+                            color = if (isSelected) textColor else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
                 }
             }
 
@@ -300,7 +449,7 @@ fun TaskListScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Coba ubah kata kunci pencarian atau sesuaikan filter status dan kategori Anda.",
+                                text = "Coba ubah kata kunci pencarian atau sesuaikan filter status, prioritas, dan kategori Anda.",
                                 style = MaterialTheme.typography.bodySmall,
                                 textAlign = TextAlign.Center,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant

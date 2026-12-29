@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -59,9 +60,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.heruteguhapriyant.tasky.domain.model.Priority
+import com.heruteguhapriyant.tasky.domain.model.RecurrenceFrequency
 import com.heruteguhapriyant.tasky.domain.model.TaskStatus
 import com.heruteguhapriyant.tasky.ui.theme.AccentSkyBlue
 import com.heruteguhapriyant.tasky.ui.theme.OnAccentSkyBlue
+import com.heruteguhapriyant.tasky.ui.theme.PriorityHighBg
+import com.heruteguhapriyant.tasky.ui.theme.PriorityHighText
+import com.heruteguhapriyant.tasky.ui.theme.PriorityLowBg
+import com.heruteguhapriyant.tasky.ui.theme.PriorityLowText
+import com.heruteguhapriyant.tasky.ui.theme.PriorityMediumBg
+import com.heruteguhapriyant.tasky.ui.theme.PriorityMediumText
 import com.heruteguhapriyant.tasky.util.DateTimeUtils
 import kotlinx.coroutines.flow.collectLatest
 import java.util.Calendar
@@ -78,7 +87,10 @@ fun TaskFormScreen(
     val scrollState = rememberScrollState()
 
     var showCategoryDropdown by remember { mutableStateOf(false) }
+    var showProjectDropdown by remember { mutableStateOf(false) }
+    var showGoalDropdown by remember { mutableStateOf(false) }
     var showStatusDropdown by remember { mutableStateOf(false) }
+    var showRecurrenceDropdown by remember { mutableStateOf(false) }
 
     BackHandler(enabled = uiState.hasUnsavedChanges) {
         viewModel.onBackRequested()
@@ -280,6 +292,146 @@ fun TaskFormScreen(
                 }
             }
 
+            // Project & Goal Optional Pickers (V2-M4)
+            if (uiState.availableProjects.isNotEmpty() || uiState.availableGoals.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (uiState.availableProjects.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Project (Opsional)",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+                            )
+                            Box {
+                                FormSelectPill(
+                                    text = uiState.selectedProject?.name ?: "Tanpa Project",
+                                    onClick = { showProjectDropdown = true }
+                                )
+                                DropdownMenu(
+                                    expanded = showProjectDropdown,
+                                    onDismissRequest = { showProjectDropdown = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Tanpa Project") },
+                                        onClick = {
+                                            viewModel.onProjectSelected(null)
+                                            showProjectDropdown = false
+                                        }
+                                    )
+                                    uiState.availableProjects.forEach { proj ->
+                                        DropdownMenuItem(
+                                            text = { Text(proj.name) },
+                                            onClick = {
+                                                viewModel.onProjectSelected(proj)
+                                                showProjectDropdown = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (uiState.availableGoals.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Goal (Opsional)",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+                            )
+                            Box {
+                                FormSelectPill(
+                                    text = uiState.selectedGoal?.title ?: "Tanpa Goal",
+                                    onClick = { showGoalDropdown = true }
+                                )
+                                DropdownMenu(
+                                    expanded = showGoalDropdown,
+                                    onDismissRequest = { showGoalDropdown = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Tanpa Goal") },
+                                        onClick = {
+                                            viewModel.onGoalSelected(null)
+                                            showGoalDropdown = false
+                                        }
+                                    )
+                                    uiState.availableGoals.forEach { goal ->
+                                        DropdownMenuItem(
+                                            text = { Text(goal.title) },
+                                            onClick = {
+                                                viewModel.onGoalSelected(goal)
+                                                showGoalDropdown = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Priority Picker (V2-M1)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Priority",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Priority.entries.forEach { priority ->
+                        val isSelected = uiState.priority == priority
+                        val (bgColor, textColor, label) = when (priority) {
+                            Priority.LOW -> Triple(PriorityLowBg, PriorityLowText, "Low")
+                            Priority.MEDIUM -> Triple(PriorityMediumBg, PriorityMediumText, "Medium")
+                            Priority.HIGH -> Triple(PriorityHighBg, PriorityHighText, "High")
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { viewModel.onPrioritySelected(priority) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) bgColor else MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                width = if (isSelected) 1.5.dp else 1.dp,
+                                color = if (isSelected) textColor else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                            )
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 13.sp
+                                    ),
+                                    color = if (isSelected) textColor else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Deadline Section: Date (optional) + Time (optional, PRD 4.1)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
@@ -422,6 +574,63 @@ fun TaskFormScreen(
                 if (uiState.dueDate != null && !uiState.hasDueTime) {
                     Text(
                         text = "Tanpa jam: deadline berlaku sampai 23:59:59 waktu lokal.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // Recurring Task Selector (V2-M3)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Pengulangan (Opsional)",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                )
+                Box {
+                    val repeatLabel = when (uiState.recurrenceFrequency) {
+                        null -> "Tidak berulang"
+                        RecurrenceFrequency.DAILY -> "Harian (Daily)"
+                        RecurrenceFrequency.WEEKLY -> "Mingguan (Weekly)"
+                        RecurrenceFrequency.MONTHLY -> "Bulanan (Monthly)"
+                    }
+                    FormSelectPill(
+                        text = repeatLabel,
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Repeat,
+                                contentDescription = "Pengulangan",
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        onClick = { showRecurrenceDropdown = true }
+                    )
+                    DropdownMenu(
+                        expanded = showRecurrenceDropdown,
+                        onDismissRequest = { showRecurrenceDropdown = false }
+                    ) {
+                        listOf(
+                            null to "Tidak berulang",
+                            RecurrenceFrequency.DAILY to "Harian (Daily)",
+                            RecurrenceFrequency.WEEKLY to "Mingguan (Weekly)",
+                            RecurrenceFrequency.MONTHLY to "Bulanan (Monthly)"
+                        ).forEach { (freq, label) ->
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                onClick = {
+                                    viewModel.onRecurrenceSelected(freq)
+                                    showRecurrenceDropdown = false
+                                }
+                            )
+                        }
+                    }
+                }
+                if (uiState.recurrenceFrequency != null) {
+                    Text(
+                        text = "Saat tugas ditandai selesai, jadwal berikutnya akan dibuat otomatis.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

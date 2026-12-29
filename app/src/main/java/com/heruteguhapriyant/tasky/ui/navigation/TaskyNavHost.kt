@@ -21,6 +21,11 @@ import com.heruteguhapriyant.tasky.ui.category.CategoryManagementScreen
 import com.heruteguhapriyant.tasky.ui.dashboard.DashboardScreen
 import com.heruteguhapriyant.tasky.ui.more.MoreScreen
 import com.heruteguhapriyant.tasky.ui.onboarding.OnboardingScreen
+import com.heruteguhapriyant.tasky.ui.productivity.CalendarTabContent
+import com.heruteguhapriyant.tasky.ui.productivity.GoalDetailScreen
+import com.heruteguhapriyant.tasky.ui.productivity.ProductivityScreen
+import com.heruteguhapriyant.tasky.ui.productivity.ProjectDetailScreen
+import com.heruteguhapriyant.tasky.ui.reminder.ReminderScreen
 import com.heruteguhapriyant.tasky.ui.settings.SettingsScreen
 import com.heruteguhapriyant.tasky.ui.splash.SplashScreen
 import com.heruteguhapriyant.tasky.ui.taskdetail.TaskDetailScreen
@@ -99,8 +104,14 @@ fun TaskyApp(
             // More Screen
             composable(Screen.More.route) {
                 MoreScreen(
+                    onNavigateToProductivity = {
+                        navController.navigate(Screen.Productivity.route)
+                    },
                     onNavigateToCategories = {
                         navController.navigate(Screen.CategoryManagement.route)
+                    },
+                    onNavigateToReminders = {
+                        navController.navigate(Screen.Reminders.route)
                     },
                     onNavigateToSettings = {
                         navController.navigate(Screen.Settings.route)
@@ -162,6 +173,59 @@ fun TaskyApp(
             composable(Screen.CategoryManagement.route) {
                 CategoryManagementScreen(
                     onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            // Reminder Screen
+            composable(Screen.Reminders.route) {
+                ReminderScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            // Productivity Screen (Goals, Project, Calendar)
+            composable(Screen.Productivity.route) {
+                ProductivityScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToGoalDetail = { goalId ->
+                        navController.navigate(Screen.GoalDetail.createRoute(goalId))
+                    },
+                    onNavigateToProjectDetail = { projectId ->
+                        navController.navigate(Screen.ProjectDetail.createRoute(projectId))
+                    },
+                    calendarTabContent = {
+                        CalendarTabContent(
+                            onNavigateToTaskDetail = { taskId ->
+                                navController.navigate(Screen.TaskDetail.createRoute(taskId))
+                            }
+                        )
+                    }
+                )
+            }
+
+            // Goal Detail Screen
+            composable(
+                route = Screen.GoalDetail.route,
+                arguments = listOf(navArgument("goalId") { type = NavType.StringType })
+            ) {
+                GoalDetailScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToTaskDetail = { taskId ->
+                        navController.navigate(Screen.TaskDetail.createRoute(taskId))
+                    }
+                )
+            }
+
+            // Project Detail Screen
+            composable(
+                route = Screen.ProjectDetail.route,
+                arguments = listOf(navArgument("projectId") { type = NavType.StringType })
+            ) {
+                ProjectDetailScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToTaskDetail = { taskId ->
+                        navController.navigate(Screen.TaskDetail.createRoute(taskId))
+                    }
                 )
             }
 

@@ -108,15 +108,21 @@ fun TaskCard(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                CategoryPill(
-                    name = category?.name ?: "Other",
-                    icon = category?.icon ?: ""
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CategoryPill(
+                        name = category?.name ?: "Other",
+                        icon = category?.icon ?: ""
+                    )
+                    PriorityPill(priority = task.priority)
+                }
             }
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            // Deadline & Overdue Indicator (Priority UI deferred to V2 per PRD 4.4)
+            // Deadline & Overdue Indicator
             Column(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.Center

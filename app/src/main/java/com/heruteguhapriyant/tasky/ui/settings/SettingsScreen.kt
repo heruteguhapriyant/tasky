@@ -154,7 +154,7 @@ fun SettingsScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AppInfoRow(label = "Versi Aplikasi", value = "1.0.0 (V1 MVP)")
+                    AppInfoRow(label = "Versi Aplikasi", value = "2.0.0 (V2 Productivity)")
                     AppInfoRow(label = "Model Penyimpanan", value = "100% Offline-First (Room SQLite)")
                     AppInfoRow(label = "Arsitektur", value = "MVVM + Clean Architecture")
                     AppInfoRow(label = "UI Framework", value = "Jetpack Compose (Material 3)")

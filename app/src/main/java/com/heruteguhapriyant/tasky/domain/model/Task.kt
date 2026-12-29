@@ -5,6 +5,8 @@ data class Task(
     val title: String,
     val description: String? = null,
     val categoryId: Int,
+    val projectId: Int? = null,
+    val goalId: Int? = null,
     val status: TaskStatus = TaskStatus.TODO,
     val priority: Priority = Priority.MEDIUM,
     val dueDate: Long? = null,

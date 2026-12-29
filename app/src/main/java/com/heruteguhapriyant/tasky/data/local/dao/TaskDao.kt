@@ -76,4 +76,17 @@ interface TaskDao {
         ORDER BY dueDate ASC
     """)
     fun getIncompleteTasksWithDueDate(): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE projectId = :projectId ORDER BY createdAt DESC")
+    fun getTasksByProjectId(projectId: Int): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE goalId = :goalId ORDER BY createdAt DESC")
+    fun getTasksByGoalId(goalId: Int): Flow<List<TaskEntity>>
+
+    @Query("""
+        SELECT * FROM tasks
+        WHERE dueDate IS NOT NULL AND dueDate >= :startMillis AND dueDate <= :endMillis
+        ORDER BY dueDate ASC
+    """)
+    fun getTasksByDueDateRange(startMillis: Long, endMillis: Long): Flow<List<TaskEntity>>
 }

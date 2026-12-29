@@ -3,10 +3,12 @@ package com.heruteguhapriyant.tasky.ui.tasklist
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.heruteguhapriyant.tasky.domain.model.Category
+import com.heruteguhapriyant.tasky.domain.model.Priority
 import com.heruteguhapriyant.tasky.domain.model.Task
 import com.heruteguhapriyant.tasky.domain.model.TaskStatus
 import com.heruteguhapriyant.tasky.domain.repository.CategoryRepository
 import com.heruteguhapriyant.tasky.domain.repository.TaskRepository
+import com.heruteguhapriyant.tasky.domain.repository.TaskSortOption
 import com.heruteguhapriyant.tasky.domain.repository.TaskStatusFilter
 import com.heruteguhapriyant.tasky.domain.util.TaskRules
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,6 +25,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+private data class FilterParams(
+    val statusFilter: TaskStatusFilter,
+    val categoryId: Int?,
+    val priority: Priority?,
+    val searchQuery: String,
+    val sortOption: TaskSortOption
+)
+
 data class TaskListUiState(
     val overdueTasks: List<Task> = emptyList(),
     val pendingTasks: List<Task> = emptyList(),
@@ -32,6 +42,8 @@ data class TaskListUiState(
     val categoriesMap: Map<Int, Category> = emptyMap(),
     val selectedFilter: TaskStatusFilter = TaskStatusFilter.ALL,
     val selectedCategoryId: Int? = null,
+    val selectedPriority: Priority? = null,
+    val selectedSortOption: TaskSortOption = TaskSortOption.NEWEST,
     val searchQuery: String = "",
     val isLoading: Boolean = false
 )
@@ -49,6 +61,8 @@ class TaskListViewModel @Inject constructor(
 
     private val _selectedFilter = MutableStateFlow(TaskStatusFilter.ALL)
     private val _selectedCategoryId = MutableStateFlow<Int?>(null)
+    private val _selectedPriority = MutableStateFlow<Priority?>(null)
+    private val _selectedSortOption = MutableStateFlow(TaskSortOption.NEWEST)
     private val _searchQuery = MutableStateFlow("")
 
     private val _eventFlow = MutableSharedFlow<TaskListUiEvent>()
@@ -57,16 +71,26 @@ class TaskListViewModel @Inject constructor(
     private val filterParams = combine(
         _selectedFilter,
         _selectedCategoryId,
-        _searchQuery
-    ) { filter, categoryId, query ->
-        Triple(filter, categoryId, query)
-    }
-
-    private val filteredTasksFlow = filterParams.flatMapLatest { (filter, categoryId, query) ->
-        taskRepository.getTasksByFilter(
+        _selectedPriority,
+        _searchQuery,
+        _selectedSortOption
+    ) { filter, categoryId, priority, query, sortOption ->
+        FilterParams(
             statusFilter = filter,
             categoryId = categoryId,
-            searchQuery = query
+            priority = priority,
+            searchQuery = query,
+            sortOption = sortOption
+        )
+    }
+
+    private val filteredTasksFlow = filterParams.flatMapLatest { params ->
+        taskRepository.getTasksByFilter(
+            statusFilter = params.statusFilter,
+            categoryId = params.categoryId,
+            searchQuery = params.searchQuery,
+            priority = params.priority,
+            sortOption = params.sortOption
         )
     }
 
@@ -75,7 +99,7 @@ class TaskListViewModel @Inject constructor(
         taskRepository.getTasks(),
         categoryRepository.getCategories(),
         filterParams
-    ) { filteredTasks, allTasks, categories, (filter, categoryId, query) ->
+    ) { filteredTasks, allTasks, categories, params ->
         val categoriesMap = categories.associateBy { it.id }
         val now = System.currentTimeMillis()
 
@@ -96,9 +120,11 @@ class TaskListViewModel @Inject constructor(
             totalTaskCount = allTasks.size,
             categories = categories,
             categoriesMap = categoriesMap,
-            selectedFilter = filter,
-            selectedCategoryId = categoryId,
-            searchQuery = query,
+            selectedFilter = params.statusFilter,
+            selectedCategoryId = params.categoryId,
+            selectedPriority = params.priority,
+            selectedSortOption = params.sortOption,
+            searchQuery = params.searchQuery,
             isLoading = false
         )
     }.stateIn(
@@ -113,6 +139,14 @@ class TaskListViewModel @Inject constructor(
 
     fun onCategoryFilterSelected(categoryId: Int?) {
         _selectedCategoryId.value = if (_selectedCategoryId.value == categoryId) null else categoryId
+    }
+
+    fun onPriorityFilterSelected(priority: Priority?) {
+        _selectedPriority.value = if (_selectedPriority.value == priority) null else priority
+    }
+
+    fun onSortOptionSelected(sortOption: TaskSortOption) {
+        _selectedSortOption.value = sortOption
     }
 
     fun onSearchQueryChanged(query: String) {
