@@ -251,4 +251,16 @@ class TaskRepositoryImpl(
                 .take(limit)
         }
     }
+
+    override fun getTasksByProjectId(projectId: Int): Flow<List<Task>> {
+        return taskDao.getTasksByProjectId(projectId).map { list -> list.map { it.toDomain() } }
+    }
+
+    override fun getTasksByGoalId(goalId: Int): Flow<List<Task>> {
+        return taskDao.getTasksByGoalId(goalId).map { list -> list.map { it.toDomain() } }
+    }
+
+    override fun getTasksByDueDateRange(startMillis: Long, endMillis: Long): Flow<List<Task>> {
+        return taskDao.getTasksByDueDateRange(startMillis, endMillis).map { list -> list.map { it.toDomain() } }
+    }
 }

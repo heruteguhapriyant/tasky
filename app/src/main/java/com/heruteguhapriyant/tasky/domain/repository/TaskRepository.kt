@@ -24,6 +24,9 @@ interface TaskRepository {
     suspend fun toggleTaskCompleted(id: Int): Result<Unit>
     fun getDashboardSummary(): Flow<DashboardSummary>
     fun getUpcomingTasks(limit: Int = 5): Flow<List<Task>>
+    fun getTasksByProjectId(projectId: Int): Flow<List<Task>>
+    fun getTasksByGoalId(goalId: Int): Flow<List<Task>>
+    fun getTasksByDueDateRange(startMillis: Long, endMillis: Long): Flow<List<Task>>
 }
 
 enum class TaskStatusFilter {
