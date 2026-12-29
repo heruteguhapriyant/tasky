@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Info
@@ -26,6 +27,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,7 +38,8 @@ fun MoreScreen(
     onNavigateToProductivity: () -> Unit = {},
     onNavigateToCategories: () -> Unit = {},
     onNavigateToReminders: () -> Unit = {},
-    onNavigateToSettings: () -> Unit = {}
+    onNavigateToSettings: () -> Unit = {},
+    onExitAppClicked: () -> Unit = {}
 ) {
     Scaffold(
         topBar = {
@@ -100,6 +103,17 @@ fun MoreScreen(
                 subtitle = "Versi 2.0.0 (Offline-First)",
                 onClick = onNavigateToSettings
             )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+
+            MoreMenuItem(
+                icon = Icons.AutoMirrored.Filled.ExitToApp,
+                title = "Keluar Aplikasi",
+                subtitle = "Tutup aplikasi Tasky",
+                iconTint = MaterialTheme.colorScheme.error,
+                titleColor = MaterialTheme.colorScheme.error,
+                onClick = onExitAppClicked
+            )
         }
     }
 }
@@ -109,6 +123,8 @@ private fun MoreMenuItem(
     icon: ImageVector,
     title: String,
     subtitle: String,
+    iconTint: Color = MaterialTheme.colorScheme.primary,
+    titleColor: Color = MaterialTheme.colorScheme.onBackground,
     onClick: () -> Unit
 ) {
     Row(
@@ -121,14 +137,15 @@ private fun MoreMenuItem(
         Icon(
             imageVector = icon,
             contentDescription = title,
-            tint = MaterialTheme.colorScheme.primary
+            tint = iconTint
         )
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
+                color = titleColor
             )
             Text(
                 text = subtitle,

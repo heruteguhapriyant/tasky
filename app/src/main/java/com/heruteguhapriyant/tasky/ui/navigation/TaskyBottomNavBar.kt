@@ -7,7 +7,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.navigation.NavController
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 
 @Composable
@@ -27,7 +26,7 @@ fun TaskyBottomNavBar(navController: NavController) {
                     onClick = {
                         if (currentRoute != tab.route) {
                             navController.navigate(tab.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
+                                popUpTo(Screen.Dashboard.route) {
                                     saveState = true
                                 }
                                 launchSingleTop = true
