@@ -4,8 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.heruteguhapriyant.tasky.domain.model.Category
+import com.heruteguhapriyant.tasky.domain.model.RecurringTask
 import com.heruteguhapriyant.tasky.domain.model.Task
 import com.heruteguhapriyant.tasky.domain.repository.CategoryRepository
+import com.heruteguhapriyant.tasky.domain.repository.RecurringTaskRepository
 import com.heruteguhapriyant.tasky.domain.repository.TaskRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -14,6 +16,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -21,6 +24,7 @@ import javax.inject.Inject
 data class TaskDetailUiState(
     val task: Task? = null,
     val category: Category? = null,
+    val recurringTask: RecurringTask? = null,
     val isLoading: Boolean = true,
     val showDeleteDialog: Boolean = false
 )
@@ -34,6 +38,7 @@ sealed class TaskDetailUiEvent {
 class TaskDetailViewModel @Inject constructor(
     private val taskRepository: TaskRepository,
     private val categoryRepository: CategoryRepository,
+    private val recurringTaskRepository: RecurringTaskRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -51,18 +56,24 @@ class TaskDetailViewModel @Inject constructor(
 
     private fun loadTaskDetail() {
         viewModelScope.launch {
-            taskRepository.getTaskById(taskId).collect { task ->
+            combine(
+                taskRepository.getTaskById(taskId),
+                recurringTaskRepository.getByTaskId(taskId)
+            ) { task, recurring ->
+                task to recurring
+            }.collect { (task, recurring) ->
                 if (task != null) {
                     val category = categoryRepository.getCategoryById(task.categoryId)
                     _uiState.update {
                         it.copy(
                             task = task,
                             category = category,
+                            recurringTask = recurring?.takeIf { r -> r.isActive },
                             isLoading = false
                         )
                     }
                 } else {
-                    _uiState.update { it.copy(task = null, isLoading = false) }
+                    _uiState.update { it.copy(task = null, recurringTask = null, isLoading = false) }
                 }
             }
         }

@@ -5,9 +5,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.heruteguhapriyant.tasky.domain.model.Category
 import com.heruteguhapriyant.tasky.domain.model.Priority
+import com.heruteguhapriyant.tasky.domain.model.RecurrenceFrequency
+import com.heruteguhapriyant.tasky.domain.model.RecurringTask
 import com.heruteguhapriyant.tasky.domain.model.Task
 import com.heruteguhapriyant.tasky.domain.model.TaskStatus
 import com.heruteguhapriyant.tasky.domain.repository.CategoryRepository
+import com.heruteguhapriyant.tasky.domain.repository.RecurringTaskRepository
 import com.heruteguhapriyant.tasky.domain.repository.SettingsRepository
 import com.heruteguhapriyant.tasky.domain.repository.TaskRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -29,6 +32,7 @@ private data class FormSnapshot(
     val priority: Priority,
     val dueDate: Long?,
     val hasDueTime: Boolean,
+    val recurrenceFrequency: RecurrenceFrequency?,
     val status: TaskStatus
 )
 
@@ -42,6 +46,7 @@ data class TaskFormUiState(
     val priority: Priority = Priority.MEDIUM,
     val dueDate: Long? = null,
     val hasDueTime: Boolean = false,
+    val recurrenceFrequency: RecurrenceFrequency? = null,
     val status: TaskStatus = TaskStatus.TODO,
     val titleError: String? = null,
     val isLoading: Boolean = true,
@@ -68,6 +73,7 @@ class TaskFormViewModel @Inject constructor(
     private val taskRepository: TaskRepository,
     private val categoryRepository: CategoryRepository,
     private val settingsRepository: SettingsRepository,
+    private val recurringTaskRepository: RecurringTaskRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -100,6 +106,8 @@ class TaskFormViewModel @Inject constructor(
                 if (loadedTask != null) {
                     val matchingCategory = categories.firstOrNull { it.id == loadedTask.categoryId }
                         ?: systemCategory
+                    val existingRecurrence = recurringTaskRepository.getByTaskIdDirect(loadedTask.id)
+                        ?.takeIf { it.isActive }
                     val snapshot = FormSnapshot(
                         title = loadedTask.title,
                         description = loadedTask.description ?: "",
@@ -107,6 +115,7 @@ class TaskFormViewModel @Inject constructor(
                         priority = loadedTask.priority,
                         dueDate = loadedTask.dueDate,
                         hasDueTime = loadedTask.hasDueTime,
+                        recurrenceFrequency = existingRecurrence?.frequency,
                         status = loadedTask.status
                     )
                     initialSnapshot = snapshot
@@ -119,6 +128,7 @@ class TaskFormViewModel @Inject constructor(
                             priority = snapshot.priority,
                             dueDate = snapshot.dueDate,
                             hasDueTime = snapshot.hasDueTime,
+                            recurrenceFrequency = snapshot.recurrenceFrequency,
                             status = snapshot.status,
                             isLoading = false,
                             hasUnsavedChanges = false
@@ -139,6 +149,7 @@ class TaskFormViewModel @Inject constructor(
                 priority = Priority.MEDIUM,
                 dueDate = null,
                 hasDueTime = false,
+                recurrenceFrequency = null,
                 status = TaskStatus.TODO
             )
             initialSnapshot = snapshot
@@ -166,6 +177,7 @@ class TaskFormViewModel @Inject constructor(
                     next.priority != baseline.priority ||
                     next.dueDate != baseline.dueDate ||
                     next.hasDueTime != baseline.hasDueTime ||
+                    next.recurrenceFrequency != baseline.recurrenceFrequency ||
                     next.status != baseline.status
             }
             next.copy(hasUnsavedChanges = dirty)
@@ -229,6 +241,10 @@ class TaskFormViewModel @Inject constructor(
         updateState { it.copy(status = status) }
     }
 
+    fun onRecurrenceSelected(frequency: RecurrenceFrequency?) {
+        updateState { it.copy(recurrenceFrequency = frequency) }
+    }
+
     fun onBackRequested() {
         if (_uiState.value.hasUnsavedChanges) {
             _uiState.update { it.copy(showDiscardDialog = true) }
@@ -287,6 +303,20 @@ class TaskFormViewModel @Inject constructor(
             try {
                 val result = taskRepository.saveTask(taskToSave)
                 if (result.isSuccess) {
+                    val savedTaskId = result.getOrThrow().toInt()
+                    val freq = currentState.recurrenceFrequency
+                    if (freq != null) {
+                        recurringTaskRepository.setRecurrence(
+                            RecurringTask(
+                                taskId = savedTaskId,
+                                frequency = freq,
+                                interval = 1,
+                                isActive = true
+                            )
+                        )
+                    } else {
+                        recurringTaskRepository.removeRecurrenceForTask(savedTaskId)
+                    }
                     settingsRepository.setLastUsedCategoryId(category.id)
                     _uiState.update { it.copy(isSaving = false, hasUnsavedChanges = false) }
                     _eventFlow.emit(TaskFormUiEvent.SaveSuccess)

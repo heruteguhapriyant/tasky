@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.heruteguhapriyant.tasky.domain.model.TaskStatus
+import com.heruteguhapriyant.tasky.domain.util.RecurrenceCalculator
 import com.heruteguhapriyant.tasky.ui.components.CategoryPill
 import com.heruteguhapriyant.tasky.ui.components.PriorityPill
 import com.heruteguhapriyant.tasky.ui.theme.AccentDeleteRed
@@ -259,6 +261,14 @@ fun TaskDetailScreen(
                         title = "Category",
                         subtitle = "${category?.icon ?: "📁"} ${category?.name ?: "Other"}"
                     )
+
+                    if (uiState.recurringTask != null) {
+                        InfoRowCard(
+                            icon = Icons.Default.Repeat,
+                            title = "Pengulangan",
+                            subtitle = RecurrenceCalculator.formatSummary(uiState.recurringTask)
+                        )
+                    }
 
                     if (isCompleted && task.completedAt != null) {
                         InfoRowCard(

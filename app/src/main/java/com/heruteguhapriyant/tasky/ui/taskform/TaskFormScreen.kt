@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -60,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.heruteguhapriyant.tasky.domain.model.Priority
+import com.heruteguhapriyant.tasky.domain.model.RecurrenceFrequency
 import com.heruteguhapriyant.tasky.domain.model.TaskStatus
 import com.heruteguhapriyant.tasky.ui.theme.AccentSkyBlue
 import com.heruteguhapriyant.tasky.ui.theme.OnAccentSkyBlue
@@ -86,6 +88,7 @@ fun TaskFormScreen(
 
     var showCategoryDropdown by remember { mutableStateOf(false) }
     var showStatusDropdown by remember { mutableStateOf(false) }
+    var showRecurrenceDropdown by remember { mutableStateOf(false) }
 
     BackHandler(enabled = uiState.hasUnsavedChanges) {
         viewModel.onBackRequested()
@@ -477,6 +480,63 @@ fun TaskFormScreen(
                 if (uiState.dueDate != null && !uiState.hasDueTime) {
                     Text(
                         text = "Tanpa jam: deadline berlaku sampai 23:59:59 waktu lokal.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // Recurring Task Selector (V2-M3)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Pengulangan (Opsional)",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                )
+                Box {
+                    val repeatLabel = when (uiState.recurrenceFrequency) {
+                        null -> "Tidak berulang"
+                        RecurrenceFrequency.DAILY -> "Harian (Daily)"
+                        RecurrenceFrequency.WEEKLY -> "Mingguan (Weekly)"
+                        RecurrenceFrequency.MONTHLY -> "Bulanan (Monthly)"
+                    }
+                    FormSelectPill(
+                        text = repeatLabel,
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Repeat,
+                                contentDescription = "Pengulangan",
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        onClick = { showRecurrenceDropdown = true }
+                    )
+                    DropdownMenu(
+                        expanded = showRecurrenceDropdown,
+                        onDismissRequest = { showRecurrenceDropdown = false }
+                    ) {
+                        listOf(
+                            null to "Tidak berulang",
+                            RecurrenceFrequency.DAILY to "Harian (Daily)",
+                            RecurrenceFrequency.WEEKLY to "Mingguan (Weekly)",
+                            RecurrenceFrequency.MONTHLY to "Bulanan (Monthly)"
+                        ).forEach { (freq, label) ->
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                onClick = {
+                                    viewModel.onRecurrenceSelected(freq)
+                                    showRecurrenceDropdown = false
+                                }
+                            )
+                        }
+                    }
+                }
+                if (uiState.recurrenceFrequency != null) {
+                    Text(
+                        text = "Saat tugas ditandai selesai, jadwal berikutnya akan dibuat otomatis.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

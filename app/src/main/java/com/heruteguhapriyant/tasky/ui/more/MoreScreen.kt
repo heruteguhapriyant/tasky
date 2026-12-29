@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun MoreScreen(
     onNavigateToCategories: () -> Unit = {},
+    onNavigateToReminders: () -> Unit = {},
     onNavigateToSettings: () -> Unit = {}
 ) {
     Scaffold(
@@ -59,6 +61,15 @@ fun MoreScreen(
                 title = "Kelola Kategori",
                 subtitle = "Tambah, ubah, dan atur kategori tugas",
                 onClick = onNavigateToCategories
+            )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+
+            MoreMenuItem(
+                icon = Icons.Default.Notifications,
+                title = "Reminder",
+                subtitle = "Atur pengingat harian dan jadwal notifikasi",
+                onClick = onNavigateToReminders
             )
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))

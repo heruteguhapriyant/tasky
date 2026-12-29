@@ -23,6 +23,7 @@ sealed class Screen(val route: String) {
         fun createRoute(taskId: Int) = "task_detail/$taskId"
     }
     data object CategoryManagement : Screen("category_management")
+    data object Reminders : Screen("reminders")
     data object Settings : Screen("settings")
 }
 

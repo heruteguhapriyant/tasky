@@ -21,6 +21,7 @@ import com.heruteguhapriyant.tasky.ui.category.CategoryManagementScreen
 import com.heruteguhapriyant.tasky.ui.dashboard.DashboardScreen
 import com.heruteguhapriyant.tasky.ui.more.MoreScreen
 import com.heruteguhapriyant.tasky.ui.onboarding.OnboardingScreen
+import com.heruteguhapriyant.tasky.ui.reminder.ReminderScreen
 import com.heruteguhapriyant.tasky.ui.settings.SettingsScreen
 import com.heruteguhapriyant.tasky.ui.splash.SplashScreen
 import com.heruteguhapriyant.tasky.ui.taskdetail.TaskDetailScreen
@@ -102,6 +103,9 @@ fun TaskyApp(
                     onNavigateToCategories = {
                         navController.navigate(Screen.CategoryManagement.route)
                     },
+                    onNavigateToReminders = {
+                        navController.navigate(Screen.Reminders.route)
+                    },
                     onNavigateToSettings = {
                         navController.navigate(Screen.Settings.route)
                     }
@@ -161,6 +165,13 @@ fun TaskyApp(
             // Category Management Screen
             composable(Screen.CategoryManagement.route) {
                 CategoryManagementScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+
+            // Reminder Screen
+            composable(Screen.Reminders.route) {
+                ReminderScreen(
                     onNavigateBack = { navController.popBackStack() }
                 )
             }
